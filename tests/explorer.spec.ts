@@ -53,7 +53,7 @@ test("Duo portrait uses the safe width and keeps the explorer in view", async ({
   await expect(page.getByRole("button", { name: "Play Am from tray" })).toBeVisible();
 });
 
-for (const [width, height, safeBottom = 0] of [
+for (const [width, height, safeBottom = 0, safeTop = 0] of [
   [360, 640],
   [360, 780],
   [390, 680],
@@ -61,6 +61,8 @@ for (const [width, height, safeBottom = 0] of [
   [414, 896],
   [480, 640],
   [600, 640],
+  [674, 958, 0, 84],
+  [768, 1024],
   [849, 574],
   [932, 574],
   [768, 600],
@@ -75,14 +77,18 @@ for (const [width, height, safeBottom = 0] of [
   [844, 390],
   [667, 375, 34],
 ]) {
-  test(`adaptive layout contains the complete explorer at ${width}x${height}${safeBottom ? ` with ${safeBottom}px safe area` : ""}`, async ({
+  test(`adaptive layout contains the complete explorer at ${width}x${height}${safeTop || safeBottom ? ` with ${safeTop}px top and ${safeBottom}px bottom insets` : ""}`, async ({
     page,
   }, testInfo) => {
     test.skip(width <= 600 && testInfo.project.name !== "mobile", "Run phone geometry once with touch emulation");
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openExplorer(page);
-    if (safeBottom) await page.addStyleTag({ content: `.app { --usable-height: calc(100dvh - ${safeBottom}px); padding-bottom: ${safeBottom}px; }` });
+    if (safeTop || safeBottom) {
+      await page.addStyleTag({
+        content: `:root { --safe-top: ${safeTop}px; --safe-bottom: ${safeBottom}px; }`,
+      });
+    }
     await page.evaluate(async () => {
       await Promise.all([
         document.fonts.load('450 12px "DM Sans"'),
@@ -90,6 +96,12 @@ for (const [width, height, safeBottom = 0] of [
       ]);
       await document.fonts.ready;
     });
+    if (height >= width) {
+      const map = await page.locator(".explorer").boundingBox();
+      const instruments = await page.locator(".instruments").boundingBox();
+      if (!map || !instruments) throw new Error("Missing portrait layout panels");
+      expect(instruments.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
+    }
     const failures: string[] = [];
     const measurements = [];
     const slider = page.getByRole("slider", { name: "Instrument focus" });

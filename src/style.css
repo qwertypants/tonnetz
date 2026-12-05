@@ -947,6 +947,7 @@ summary:focus-visible {
   }
   .app {
     --usable-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    max-width: clamp(360px, calc(var(--usable-height) - 280px), 730px);
     padding: var(--safe-top) 12px var(--safe-bottom) 4px;
   }
   header {
@@ -1272,99 +1273,93 @@ summary:focus-visible {
     font-size: 13px;
   }
 }
-/* The system status area can reserve space on either side of the window. */
-@container workspace (width <= 600px) {
-  .app {
-    max-width: max(360px, calc(var(--usable-height) - 280px));
-  }
-}
 
-/* With enough width, keep the map and complete instrument stack together. */
-@container workspace (width > 600px) {
-  .app {
-    max-width: 1280px;
-    padding-inline: 12px 16px;
-  }
-  .playing-area {
-    grid-template-columns: 44px minmax(0, 1fr) minmax(240px, min(42%, calc((var(--usable-height) - 350px) * 2.1)));
-    gap: 12px;
-    align-items: center;
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-  .position-rail {
-    grid-row: 1;
-  }
-  .explorer {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-  }
-  .tonnetz {
-    width: 100%;
-    max-width: min(665px, calc((var(--usable-height) - 240px) * 1.92));
-  }
-  .instruments {
-    grid-column: 3;
-    grid-row: 1;
-    margin: 0;
-  }
-  .tray {
-    margin-left: 56px;
-  }
-  footer {
-    padding-left: 56px;
-  }
-}
-
-/* Short windows use a single tray row and reserve height for playable content. */
-@media (max-height: 500px) {
+/* Wide landscape windows can show the map and instruments side by side. */
+@media (orientation: landscape) {
   @container workspace (width > 600px) {
+    .app {
+      max-width: 1280px;
+      padding-inline: 12px 16px;
+    }
     .playing-area {
-      grid-template-columns: 44px minmax(0, 1fr) 240px;
-      gap: 8px;
-      padding-top: 4px;
-      padding-bottom: 4px;
+      grid-template-columns: 44px minmax(0, 1fr) minmax(240px, min(42%, calc((var(--usable-height) - 350px) * 2.1)));
+      gap: 12px;
+      align-items: center;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+    .position-rail {
+      grid-row: 1;
+    }
+    .explorer {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
     }
     .tonnetz {
-      max-width: calc((var(--usable-height) - 170px) * 1.92);
+      width: 100%;
+      max-width: min(665px, calc((var(--usable-height) - 240px) * 1.92));
     }
-    .instrument-grid {
-      gap: 2px;
+    .instruments {
+      grid-column: 3;
+      grid-row: 1;
+      margin: 0;
     }
     .tray {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      align-items: center;
-      margin-left: 52px;
-    }
-    .tray-heading {
-      gap: 4px;
-      padding: 0 6px;
-    }
-    .tray-heading h2 {
-      max-width: 100px;
-      font-size: 9px;
-    }
-    .tray-heading h2 > svg {
-      display: none;
-    }
-    .tray-content {
-      min-width: 0;
-      min-height: 54px;
-      padding: 4px 6px;
-    }
-    .tray-empty {
-      min-height: 44px;
-    }
-    .piano {
-      height: max(32px, min(42.85px, calc((var(--usable-height) - 242px) * .38)));
-    }
-    .guitar {
-      height: max(50px, min(70.34px, calc((var(--usable-height) - 242px) * .62)));
+      margin-left: 56px;
     }
     footer {
-      display: none;
+      padding-left: 56px;
+    }
+
+    /* Short windows use one tray row to leave room for the instruments. */
+    @media (max-height: 500px) {
+      .playing-area {
+        grid-template-columns: 44px minmax(0, 1fr) 240px;
+        gap: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+      }
+      .tonnetz {
+        max-width: calc((var(--usable-height) - 170px) * 1.92);
+      }
+      .instrument-grid {
+        gap: 2px;
+      }
+      .tray {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: center;
+        margin-left: 52px;
+      }
+      .tray-heading {
+        gap: 4px;
+        padding: 0 6px;
+      }
+      .tray-heading h2 {
+        max-width: 100px;
+        font-size: 9px;
+      }
+      .tray-heading h2 > svg {
+        display: none;
+      }
+      .tray-content {
+        min-width: 0;
+        min-height: 54px;
+        padding: 4px 6px;
+      }
+      .tray-empty {
+        min-height: 44px;
+      }
+      .piano {
+        height: max(32px, min(42.85px, calc((var(--usable-height) - 242px) * .38)));
+      }
+      .guitar {
+        height: max(50px, min(70.34px, calc((var(--usable-height) - 242px) * .62)));
+      }
+      footer {
+        display: none;
+      }
     }
   }
 }
