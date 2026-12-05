@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 async function openExplorer(page: Page) {
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".app")).toHaveCSS("position", "relative");
+  await page.evaluate(() => document.fonts.ready);
 }
 
 for (const [width, height, safeBottom = 0] of [
