@@ -181,6 +181,8 @@ test("a bad release leaves offline startup working and a repaired update waits f
   const outside = await context.newPage();
   await outside.goto(site.origin);
   await outside.evaluate(() => caches.open("another-app-release").then(() => undefined));
+  await page.bringToFront();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(site.url);
   await waitForWorker(page, site.url);
   await page.reload();
