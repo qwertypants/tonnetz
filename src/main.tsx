@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { registerOfflineApp } from "./offline";
 import "./style.css";
 const root = document.getElementById("root");
 if (root)
@@ -9,3 +10,5 @@ if (root)
       <App />
     </React.StrictMode>,
   );
+
+void registerOfflineApp();

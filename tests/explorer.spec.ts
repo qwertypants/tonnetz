@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
+import { installAudioProbe } from "./audio-probe";
 
 async function openExplorer(page: Page) {
   await page.goto("./", { waitUntil: "domcontentloaded" });
@@ -279,35 +280,6 @@ test("reduced motion leaves everything usable and keyboard can collect", async (
     page.getByRole("button", { name: "Play D from tray" }),
   ).toBeVisible();
 });
-
-declare global {
-  interface Window {
-    audioProbe: { analyser: AnalyserNode; frequency: () => number[] }[];
-  }
-}
-async function installAudioProbe(page: Page) {
-  await page.addInitScript(() => {
-    window.audioProbe = [];
-    const createGain = AudioContext.prototype.createGain;
-    const createOscillator = AudioContext.prototype.createOscillator;
-    const frequencies: OscillatorNode[] = [];
-    AudioContext.prototype.createOscillator = function () {
-      const oscillator = createOscillator.call(this);
-      frequencies.push(oscillator);
-      return oscillator;
-    };
-    AudioContext.prototype.createGain = function () {
-      const gain = createGain.call(this),
-        analyser = this.createAnalyser();
-      gain.connect(analyser);
-      window.audioProbe.push({
-        analyser,
-        frequency: () => frequencies.map((o) => o.frequency.value),
-      });
-      return gain;
-    };
-  });
-}
 
 test("playback produces a real audio signal at the selected pitches", async ({
   page,
