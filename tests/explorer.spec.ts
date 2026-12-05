@@ -157,3 +157,58 @@ test("playback produces a real audio signal at the selected pitches", async ({
     .poll(() => page.evaluate(() => window.audioProbe.length))
     .toBe(18);
 });
+
+test("instrument focus shows specific playable positions and follows chord changes", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await expect(page.locator(".piano .lit")).toHaveCount(6);
+  await page.getByRole("combobox", { name: "Piano focus" }).selectOption("4");
+  await expect(page.getByText("Play C4 · E4 · G4")).toBeVisible();
+  await expect(page.locator(".piano .lit")).toHaveCount(3);
+  expect(
+    await page
+      .locator(".piano .lit")
+      .evaluateAll((keys) =>
+        keys.map((key) => Number(key.getAttribute("data-midi"))),
+      ),
+  ).toEqual([60, 64, 67]);
+  await page.getByRole("combobox", { name: "Guitar focus" }).selectOption("0");
+  const guitar = page.getByRole("img", { name: /C chord tones on a standard/ });
+  await expect(guitar).toHaveAccessibleName(
+    /string 1 fret 0, string 2 fret 1, string 3 fret 0, skip other strings/,
+  );
+  await expect(
+    page.locator(".guitar .root-note, .guitar .chord-note"),
+  ).toHaveCount(3);
+  await expect(
+    page.locator(".guitar .string-status").filter({ hasText: "×" }),
+  ).toHaveCount(3);
+  await page.getByRole("combobox", { name: "Guitar focus" }).selectOption("3");
+  await expect(guitar).toHaveAccessibleName(
+    /string 1 fret 3, string 2 fret 5, string 3 fret 5/,
+  );
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Piano focus" })).toHaveValue(
+    "4",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Guitar focus" }),
+  ).toHaveValue("3");
+  await expect(page.getByText("Play A4 · C5 · E5")).toBeVisible();
+  await expect(page.locator(".piano .lit")).toHaveCount(3);
+  await expect(
+    page.locator(".guitar .root-note, .guitar .chord-note"),
+  ).toHaveCount(3);
+  await page.getByRole("combobox", { name: "Piano focus" }).selectOption("all");
+  await page
+    .getByRole("combobox", { name: "Guitar focus" })
+    .selectOption("all");
+  await expect(page.locator(".piano .lit")).toHaveCount(6);
+  await expect(page.locator(".guitar .string-status")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

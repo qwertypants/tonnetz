@@ -2,7 +2,7 @@
 
 A mobile-first chord explorer. Tap a triangle to hear its chord and see its notes on piano and guitar. Drag chords into the temporary tray, then tap to hear them again. The plus button also collects the selected chord without dragging.
 
-The layout contains all 12 major and 12 minor triads. Guitar highlights are chord tones across standard tuning, not a prescribed fingering. Sound is synthesized locally using Web Audio. The tray clears on reload.
+The layout contains all 12 major and 12 minor triads. By default, the instruments show all matching chord tones. Each Focus selector can instead highlight a playable voicing: three piano keys in octave 3, 4, or 5, or a compact guitar triad in a chosen fret range. Guitar focus marks three adjacent strings; × means skip that string and 0 means play it open. Focus stays selected while you explore chords. These controls affect the diagrams; playback keeps its existing register. Sound is synthesized locally using Web Audio. The tray clears on reload.
 
 ## Development
 

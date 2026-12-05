@@ -7,8 +7,6 @@ import {
   chordName,
   chordNoteName,
   rootName,
-  chordTone,
-  guitarTuning,
   noteName,
   pitchClasses,
   points,
@@ -16,134 +14,11 @@ import {
   type Chord,
 } from "./music";
 import { closeAudio, playChord } from "./audio";
+import { Instruments } from "./Instruments";
 gsap.registerPlugin(useGSAP);
 type Saved = { id: number; chord: Chord };
 type Drag = { chord: Chord; x: number; y: number; over: boolean };
 const initial: Chord = { root: 0, quality: "major" };
-function Piano({ chord }: { chord: Chord }) {
-  const white = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23];
-  const black = [1, 3, 6, 8, 10, 13, 15, 18, 20, 22];
-  return (
-    <svg
-      className="piano"
-      viewBox="0 0 560 138"
-      role="img"
-      aria-label={`${chordName(chord)} notes on piano: ${pitchClasses(chord)
-        .map((p) => chordNoteName(chord, p))
-        .join(", ")}`}
-    >
-      {white.map((p, i) => (
-        <g key={p}>
-          <rect
-            className={`white-key ${chordTone(chord, p) ? "lit" : ""}`}
-            x={i * 40 + 1}
-            y="1"
-            width="38"
-            height="132"
-            rx="5"
-          />
-          {chordTone(chord, p) && (
-            <>
-              <circle cx={i * 40 + 20} cy="100" r="3" />
-              <text x={i * 40 + 20} y="122">
-                {chordNoteName(chord, p)}
-              </text>
-            </>
-          )}
-        </g>
-      ))}
-      {black.map((p) => {
-        const x = white.filter((w) => w < p).length * 40;
-        return (
-          <g key={p}>
-            <rect
-              className={`black-key ${chordTone(chord, p) ? "lit" : ""}`}
-              x={x - 12}
-              y="0"
-              width="24"
-              height="79"
-              rx="4"
-            />
-            {chordTone(chord, p) && (
-              <text className="black-label" x={x} y="65">
-                {chordNoteName(chord, p)}
-              </text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-function Guitar({ chord }: { chord: Chord }) {
-  return (
-    <svg
-      className="guitar"
-      viewBox="0 0 580 170"
-      role="img"
-      aria-label={`${chordName(chord)} chord tones on a standard-tuning guitar fretboard, frets zero through twelve`}
-    >
-      <rect x="46" y="20" width="522" height="120" rx="3" fill="#20272a" />
-      {Array.from({ length: 13 }, (_, fret) => (
-        <g key={fret}>
-          <line
-            x1={68 + fret * 41}
-            x2={68 + fret * 41}
-            y1="20"
-            y2="140"
-            className={fret === 0 ? "nut" : "fret"}
-          />
-          <text x={fret === 0 ? 47 : 47 + fret * 41} y="161">
-            {fret}
-          </text>
-        </g>
-      ))}
-      {[3, 5, 7, 9, 12].map((f) => (
-        <circle key={f} cx={47 + f * 41} cy="80" r="3" fill="#596061" />
-      ))}
-      {guitarTuning.map((midi, string) => (
-        <g key={midi}>
-          <text x="15" y={35 + string * 21}>
-            {noteName(midi)}
-          </text>
-          <line
-            className="string"
-            x1="44"
-            x2="568"
-            y1={30 + string * 21}
-            y2={30 + string * 21}
-            strokeWidth={0.7 + string * 0.22}
-          />
-          {Array.from(
-            { length: 13 },
-            (_, fret) =>
-              chordTone(chord, midi + fret) && (
-                <g key={fret}>
-                  <circle
-                    className={
-                      (midi + fret) % 12 === chord.root
-                        ? "root-note"
-                        : "chord-note"
-                    }
-                    cx={47 + fret * 41}
-                    cy={30 + string * 21}
-                    r="9"
-                  />
-                  <text
-                    className="fret-note"
-                    x={47 + fret * 41}
-                    y={34 + string * 21}
-                  >
-                    {chordNoteName(chord, midi + fret)}
-                  </text>
-                </g>
-              ),
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
 export default function App() {
   const root = useRef<HTMLDivElement>(null),
     trayRef = useRef<HTMLElement>(null);
@@ -401,22 +276,7 @@ export default function App() {
               <span>Keep chord</span>
             </button>
           </div>
-          <div className="instrument-grid">
-            <div className="instrument">
-              <div className="instrument-label">
-                <span>PIANO</span>
-                <span>CHORD TONES</span>
-              </div>
-              <Piano chord={selected} />
-            </div>
-            <div className="instrument">
-              <div className="instrument-label">
-                <span>GUITAR</span>
-                <span>STANDARD · E A D G B E</span>
-              </div>
-              <Guitar chord={selected} />
-            </div>
-          </div>
+          <Instruments chord={selected} />
         </section>
         {error && (
           <p className="audio-error" role="alert">

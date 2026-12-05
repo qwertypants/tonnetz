@@ -1,3 +1,4 @@
+import { guitarOptions, guitarVoicing, pianoVoicing } from "./voicings";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -6,6 +7,7 @@ import {
   chordTone,
   guitarTuning,
   midiNotes,
+  mod,
   pitchClasses,
   tiles,
 } from "./music";
@@ -53,4 +55,63 @@ test("chord note names use the correct third and fifth spellings", () => {
     [3, 6, 10].map((p) => chordNoteName({ root: 3, quality: "minor" }, p)),
     ["E♭", "G♭", "B♭"],
   );
+});
+
+test("piano focus gives three exact keys in the chosen register", () => {
+  assert.deepEqual(
+    pianoVoicing({ root: 0, quality: "major" }, 4),
+    [60, 64, 67],
+  );
+  assert.deepEqual(
+    pianoVoicing({ root: 9, quality: "minor" }, 3),
+    [57, 60, 64],
+  );
+  assert.deepEqual(
+    pianoVoicing({ root: 11, quality: "major" }, 5),
+    [83, 87, 90],
+  );
+});
+test("guitar focus gives the familiar C triads at open and middle positions", () => {
+  assert.deepEqual(
+    guitarVoicing({ root: 0, quality: "major" }, { min: 0, max: 4 }),
+    [
+      { string: 0, fret: 0, midi: 64 },
+      { string: 1, fret: 1, midi: 60 },
+      { string: 2, fret: 0, midi: 55 },
+    ],
+  );
+  assert.deepEqual(
+    guitarVoicing({ root: 0, quality: "major" }, { min: 3, max: 7 }),
+    [
+      { string: 0, fret: 3, midi: 67 },
+      { string: 1, fret: 5, midi: 64 },
+      { string: 2, fret: 5, midi: 60 },
+    ],
+  );
+});
+test("every chord has a complete, compact, three-string voicing in every offered range", () => {
+  for (const tile of tiles)
+    for (const option of guitarOptions) {
+      if (!option.range) continue;
+      const positions = guitarVoicing(tile.chord, option.range);
+      assert.equal(
+        positions.length,
+        3,
+        `${chordId(tile.chord)} ${option.label}`,
+      );
+      assert.deepEqual(
+        positions.map((p) => mod(p.midi)).sort((a, b) => a - b),
+        pitchClasses(tile.chord).sort((a, b) => a - b),
+      );
+      assert.equal(new Set(positions.map((p) => p.string)).size, 3);
+      assert.equal(positions[2].string - positions[0].string, 2);
+      for (const p of positions) {
+        assert.ok(p.fret >= option.range.min && p.fret <= option.range.max);
+        assert.equal(p.midi, guitarTuning[p.string] + p.fret);
+      }
+      const fretted = positions.filter((p) => p.fret > 0).map((p) => p.fret);
+      assert.ok(
+        !fretted.length || Math.max(...fretted) - Math.min(...fretted) <= 3,
+      );
+    }
 });
