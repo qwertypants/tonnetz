@@ -221,7 +221,9 @@ export function Instruments({
   return (
     <>
       <p className="compact-focus-detail" aria-live="polite">
-        {focus.label} · {detail}
+        {focus.kind === "all"
+          ? "All chord positions"
+          : `${focus.label} · octave ${focus.octave} · frets ${focus.range.min}–${focus.range.max}`}
       </p>
       <div className="focus-slider-panel">
         <div className="focus-slider-heading">
@@ -267,11 +269,11 @@ export function Instruments({
         <div className="instrument">
           <div className="instrument-label">
             <span>PIANO</span>
-            <span>C3–B6</span>
+            <span className="instrument-range">C3–B6</span>
           </div>
           <Piano chord={chord} octave={octave} />
           {notes && (
-            <p className="focus-caption">
+            <p className="focus-caption piano-caption">
               Play{" "}
               {notes.map((midi) => noteWithOctave(chord, midi)).join(" · ")}
             </p>
@@ -280,11 +282,16 @@ export function Instruments({
         <div className="instrument">
           <div className="instrument-label">
             <span>GUITAR</span>
-            <span>STANDARD · E A D G B E</span>
+            <span className="instrument-tuning">STANDARD · E A D G B E</span>
+            {range && (
+              <span className="compact-guitar-caption">
+                Bright notes · × skip · 0 open
+              </span>
+            )}
           </div>
           <Guitar chord={chord} range={range} />
           {range && (
-            <p className="focus-caption">
+            <p className="focus-caption guitar-caption">
               Bright notes form the focused chord · × skip · 0 open
             </p>
           )}

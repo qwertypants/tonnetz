@@ -894,18 +894,44 @@ summary:focus-visible {
   z-index: 20;
   box-shadow: 0 8px 24px #0006;
 }
-.compact-focus-detail {
+.compact-focus-detail,
+.compact-guitar-caption {
   display: none;
 }
 
-@media (max-width: 600px), (max-height: 500px) {
+.playback-instrument {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.playback-instrument button {
+  min-height: 44px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.playback-instrument button[aria-pressed="true"] {
+  background: #263324;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media screen {
   .app {
+    --usable-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     padding: env(safe-area-inset-top, 0px)
       max(12px, env(safe-area-inset-right, 0px))
       env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
   }
   header {
-    height: 52px;
+    min-height: 44px;
+    height: auto;
+    flex-wrap: wrap;
     padding: 0 4px 0 12px;
     gap: 12px;
   }
@@ -936,38 +962,30 @@ summary:focus-visible {
   }
   .playing-area {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     column-gap: 4px;
-    padding-top: 12px;
+    padding-top: 4px;
   }
   .position-rail {
     display: flex;
     color: var(--accent);
-    position: fixed;
-    top: 50vh;
-    top: 50dvh;
-    left: max(
-      4px,
-      env(safe-area-inset-left, 0px),
-      calc((100vw - 1120px) / 2 + 4px)
-    );
-    transform: translateY(-50%);
-    z-index: 6;
-    width: 40px;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: stretch;
+    width: 44px;
     flex-direction: column;
     align-items: center;
-    height: auto;
+    min-height: 0;
     padding: 8px 0;
     gap: 8px;
   }
   .position-rail input {
     writing-mode: vertical-lr;
     direction: rtl;
-    width: 40px;
-    height: 50vh;
-    height: 50dvh;
+    width: 44px;
+    height: auto;
     min-height: 0;
-    flex: none;
+    flex: 1;
   }
   .position-rail input::-webkit-slider-runnable-track {
     width: 4px;
@@ -990,7 +1008,7 @@ summary:focus-visible {
     border-radius: 8px;
   }
   .section-top {
-    padding: 10px 10px 0;
+    padding: 4px 8px 0;
   }
   .section-label {
     font-size: 9px;
@@ -1008,7 +1026,7 @@ summary:focus-visible {
     min-height: 0;
     max-width: 665px;
     padding: 4px;
-    margin-top: 8px;
+    margin-top: 4px;
   }
   .tile text {
     font-size: 24px;
@@ -1017,23 +1035,20 @@ summary:focus-visible {
     font-size: 10px;
   }
   .layout-caption {
-    padding: 4px 10px 10px;
-    justify-content: flex-end;
-  }
-  .layout-caption > span:first-child {
     display: none;
-  }
-  .drag-hint {
-    font-size: 8px;
-    letter-spacing: 0.5px;
   }
   .instruments {
     grid-column: 2;
-    margin: 12px 0 16px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 4px;
+    margin: 6px 0 8px;
   }
   .chord-heading {
+    grid-column: 1 / -1;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 0;
     flex-wrap: nowrap;
   }
   .selected-name {
@@ -1072,17 +1087,19 @@ summary:focus-visible {
   }
   .compact-focus-detail {
     display: block;
-    margin: 0 0 12px;
+    align-self: center;
+    margin: 0;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.4;
   }
   .instrument-grid {
+    grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 4px;
   }
   .instrument-label {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     font-size: 9px;
     letter-spacing: 0.6px;
     gap: 8px;
@@ -1097,79 +1114,235 @@ summary:focus-visible {
     margin-top: 0;
   }
   .focus-caption {
-    font-size: 11px;
-    margin: 6px 0 0;
+    font-size: 10px;
+    line-height: 1.4;
+    margin: 2px 0 0;
+  }
+  .instrument {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+  .instrument-label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .instrument:has(.piano-caption) .instrument-label {
+    grid-column: 1;
+  }
+  .instrument:has(.piano-caption) .instrument-range,
+  .instrument:has(.guitar-caption) .instrument-tuning,
+  .guitar-caption {
+    display: none;
+  }
+  .piano-caption {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 0 4px;
+    font-size: 10px;
+  }
+  .compact-guitar-caption {
+    display: inline;
+    letter-spacing: 0;
+  }
+  .piano,
+  .guitar {
+    grid-column: 1 / -1;
   }
   .tray {
-    margin-left: 44px;
+    margin-left: 48px;
     border-radius: 8px;
   }
   .tray-heading {
-    padding: 12px 10px 0;
+    min-height: 44px;
+    padding: 0 8px;
   }
   .tray-heading h2 {
-    font-size: 11px;
-    gap: 6px;
+    font-size: 10px;
+    gap: 4px;
   }
   .temporary {
-    font-size: 7px;
+    display: none;
   }
   .tray-content {
-    padding: 10px;
-    min-height: 77px;
+    padding: 0 8px 8px;
+    min-height: 52px;
+    overflow-x: auto;
   }
   .tray-empty {
-    min-height: 57px;
+    min-height: 46px;
     gap: 8px;
   }
   .tray-empty p {
     font-size: 11px;
   }
   .tray-empty p > span {
-    font-size: 9px;
+    display: none;
   }
   .tray-footer {
-    padding: 0 10px 12px;
-    font-size: 9px;
-  }
-  .tray-footer > span:last-child {
     display: none;
   }
   .clear {
+    min-width: 44px;
     min-height: 44px;
+    padding: 0 2px;
   }
   footer {
-    padding: 20px 0 24px 44px;
+    padding: 4px 0 8px 48px;
     font-size: 9px;
   }
   footer > span:last-child {
     display: none;
   }
+  .playback-instrument {
+    margin: 0;
+    gap: 4px;
+  }
+  .playback-instrument > span {
+    display: none;
+  }
+  .playback-instrument button {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .tray-content ol {
+    overflow: visible;
+    padding: 0;
+    width: max-content;
+  }
+  .tray-item {
+    display: flex;
+    min-width: 100px;
+  }
+  .tray-item > button:first-child {
+    min-width: 56px;
+    min-height: 44px;
+    padding: 4px 8px;
+    justify-content: center;
+  }
+  .tray-item b {
+    font-size: 18px;
+  }
+  .tray-item small,
+  .tray-item button > span {
+    display: none;
+  }
+  .tray-item button:focus-visible {
+    outline-offset: -3px;
+  }
+  .tray-item .remove {
+    position: static;
+    width: 44px;
+    height: 44px;
+  }
+  .piano text {
+    font-size: 26px;
+  }
+  .piano .black-label {
+    font-size: 20px;
+  }
+  .guitar text {
+    font-size: 15px;
+  }
+  .guitar .fret-note {
+    font-size: 14px;
+  }
+  .guitar .string-status {
+    font-size: 13px;
+  }
 }
-@media (min-width: 601px) and (max-height: 500px) {
-  .tonnetz {
-    width: min(100%, max(360px, calc(100dvh - 110px)));
+/* A wider portrait window should not make the stacked diagrams taller than it. */
+@media (max-width: 600px) {
+  .app {
+    max-width: max(360px, calc(100dvh - 280px));
   }
 }
 
-.playback-instrument {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 12px;
+/* With enough width, keep the map and complete instrument stack together. */
+@media (min-width: 601px) {
+  .app {
+    max-width: 1280px;
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+  }
+  .playing-area {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(240px, min(42%, calc((var(--usable-height) - 350px) * 2.1)));
+    gap: 12px;
+    align-items: center;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .position-rail {
+    grid-row: 1;
+  }
+  .explorer {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .tonnetz {
+    width: 100%;
+    max-width: min(665px, calc((var(--usable-height) - 240px) * 1.92));
+  }
+  .instruments {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+  }
+  .tray {
+    margin-left: 56px;
+  }
+  footer {
+    padding-left: 56px;
+  }
 }
-.playback-instrument button {
-  min-height: 44px;
-  padding: 8px 14px;
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.playback-instrument button[aria-pressed="true"] {
-  background: #263324;
-  border-color: var(--accent);
-  color: var(--accent);
+
+/* Short windows use a single tray row and reserve height for playable content. */
+@media (min-width: 601px) and (max-height: 500px) {
+  .playing-area {
+    grid-template-columns: 44px minmax(0, 1fr) 240px;
+    gap: 8px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .tonnetz {
+    max-width: calc((var(--usable-height) - 170px) * 1.92);
+  }
+  .instrument-grid {
+    gap: 2px;
+  }
+  .tray {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    margin-left: 52px;
+  }
+  .tray-heading {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .tray-heading h2 {
+    max-width: 100px;
+    font-size: 9px;
+  }
+  .tray-heading h2 > svg {
+    display: none;
+  }
+  .tray-content {
+    min-width: 0;
+    min-height: 54px;
+    padding: 4px 6px;
+  }
+  .tray-empty {
+    min-height: 44px;
+  }
+  .piano {
+    height: max(32px, min(42.85px, calc((var(--usable-height) - 242px) * .38)));
+  }
+  .guitar {
+    height: max(50px, min(70.34px, calc((var(--usable-height) - 242px) * .62)));
+  }
+  footer {
+    display: none;
+  }
 }

@@ -1,8 +1,179 @@
 import { test, expect, type Page } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
 
 async function openExplorer(page: Page) {
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".app")).toHaveCSS("position", "relative");
+}
+
+for (const [width, height, safeBottom = 0] of [
+  [360, 640],
+  [360, 780],
+  [390, 680],
+  [390, 844],
+  [414, 896],
+  [480, 640],
+  [600, 640],
+  [849, 574],
+  [932, 574],
+  [768, 600],
+  [1024, 660],
+  [1180, 720],
+  [1440, 900],
+  [1440, 1000],
+  [1024, 1024],
+  [932, 1000],
+  [1440, 501],
+  [667, 375],
+  [844, 390],
+  [667, 375, 34],
+]) {
+  test(`adaptive layout contains the complete explorer at ${width}x${height}${safeBottom ? ` with ${safeBottom}px safe area` : ""}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(width <= 600 && testInfo.project.name !== "mobile", "Run phone geometry once with touch emulation");
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openExplorer(page);
+    if (safeBottom) await page.addStyleTag({ content: `.app { --usable-height: calc(100dvh - ${safeBottom}px); padding-bottom: ${safeBottom}px; }` });
+    await page.evaluate(async () => {
+      await Promise.all([
+        document.fonts.load('450 12px "DM Sans"'),
+        document.fonts.load('750 27px "Manrope"'),
+      ]);
+      await document.fonts.ready;
+    });
+    const failures: string[] = [];
+    const measurements = [];
+    const slider = page.getByRole("slider", { name: "Instrument focus" });
+
+    // Dispatch setup actions without Playwright scrolling an offscreen control into view.
+    // Pointer, touch and keyboard behavior have separate interaction coverage below.
+    for (const trayCount of [0, 1, 12]) {
+      if (trayCount > 0) {
+        for (let index = 0; index < trayCount - (trayCount === 12 ? 1 : 0); index++)
+          await page.getByRole("button", { name: /^Add .+ to tray$/ }).dispatchEvent("click");
+      }
+      for (const chord of ["C major", "A minor", "G♯ minor"]) {
+        await page.getByRole("button", { name: chord, exact: true }).dispatchEvent("click");
+        for (let position = 0; position <= 3; position++) {
+          await slider.evaluate((element) => element.focus({ preventScroll: true }));
+          await page.keyboard.press("Home");
+          for (let step = 0; step < position; step++) await page.keyboard.press("ArrowUp");
+          await expect(slider).toHaveValue(String(position));
+          await expect(page.locator(".tray-item")).toHaveCount(trayCount);
+          const geometry = await page.evaluate(() => {
+            const selectors = [
+              "header", ".tonnetz", ".chord-heading", ".playback-instrument",
+              ".compact-focus-detail", ".instrument-label", ".piano", ".guitar", ".focus-caption", ".position-rail", ".tray", "footer",
+            ];
+            const boxes = selectors.flatMap((selector) =>
+              [...document.querySelectorAll(selector)].flatMap((element, index) => {
+                const rect = element.getBoundingClientRect();
+                if (!rect.width || !rect.height || getComputedStyle(element).visibility === "hidden") return [];
+                return [{ name: `${selector}[${index}]`, x: rect.x, y: rect.y, width: rect.width, height: rect.height }];
+              }),
+            );
+            const issues: string[] = [];
+            for (const [selector, expected] of [
+              ["header", 1], [".tonnetz", 1], [".tile", 24], [".chord-heading", 1],
+              [".playback-instrument", 1], [".piano", 1], [".guitar", 1],
+              [".position-rail", 1], [".tray", 1], [".instrument-label", 2],
+              [".selected-name", 1], [".tone-list", 1], [".add-button", 1],
+              [".playback-instrument button", 2], [".position-rail input", 1], [".help summary", 1],
+              [".clear", document.querySelectorAll(".tray-item").length ? 1 : 0],
+              [".tray-item button", document.querySelectorAll(".tray-item").length * 2],
+            ] satisfies [string, number][]) {
+              const elements = [...document.querySelectorAll(selector)];
+              if (elements.length !== expected) issues.push(`${selector}: expected ${expected} elements, found ${elements.length}`);
+              for (const element of elements) {
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
+                if (!rect.width || !rect.height || style.visibility === "hidden" || Number(style.opacity) === 0)
+                  issues.push(`${selector} is not rendered`);
+              }
+            }
+            const root = document.documentElement;
+            const documentWidth = Math.max(root.scrollWidth, document.body.scrollWidth);
+            const documentHeight = Math.max(root.scrollHeight, document.body.scrollHeight);
+            if (scrollX !== 0 || scrollY !== 0) issues.push(`setup scrolled document to ${scrollX},${scrollY}`);
+            if (documentWidth > innerWidth + 1 || documentHeight > innerHeight + 1)
+              issues.push(`document ${documentWidth}×${documentHeight} exceeds viewport ${innerWidth}×${innerHeight}`);
+            for (const box of boxes) {
+              if (box.x < -1 || box.y < -1 || box.x + box.width > innerWidth + 1 || box.y + box.height > innerHeight + 1)
+                issues.push(`${box.name} outside viewport: ${JSON.stringify(box)}`);
+            }
+            for (const selector of [".help summary", ".add-button", ".playback-instrument button", ".clear", ".tray-item button"]) {
+              for (const element of document.querySelectorAll(selector)) {
+                const rect = element.getBoundingClientRect();
+                if (rect.width < 43.5 || rect.height < 43.5)
+                  issues.push(`${element.getAttribute("aria-label") ?? element.textContent?.trim()}: hit area ${rect.width.toFixed(1)}×${rect.height.toFixed(1)} below 44×44`);
+              }
+            }
+            const positionControl = document.querySelector(".position-rail input")?.getBoundingClientRect();
+            if (!positionControl || positionControl.width < 43.5) issues.push("position slider cross-axis hit area below 44px");
+            for (let index = 0; index < boxes.length; index++) {
+              const a = boxes[index];
+              for (const b of boxes.slice(index + 1)) {
+                const overlapWidth = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+                const overlapHeight = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+                if (overlapWidth > 1 && overlapHeight > 1)
+                  issues.push(`${a.name} overlaps ${b.name} by ${overlapWidth.toFixed(1)}×${overlapHeight.toFixed(1)}`);
+              }
+            }
+            const headingControls = [...document.querySelectorAll(".selected-name, .tone-list, .add-button")].map((element) => ({
+              name: element.className,
+              rect: element.getBoundingClientRect(),
+            }));
+            for (let index = 0; index < headingControls.length; index++) {
+              const a = headingControls[index];
+              for (const b of headingControls.slice(index + 1)) {
+                if (Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left) > 1 &&
+                    Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > 1)
+                  issues.push(`${a.name} overlaps ${b.name}`);
+              }
+            }
+            // Check children as well: an outer panel fitting must not hide its diagram or controls.
+            for (const selector of [".piano", ".guitar", ".selected-name", ".tone-list", ".add-button", ".playback-instrument button", ".position-rail input", ".clear"]) {
+              for (const element of document.querySelectorAll(selector)) {
+                const rect = element.getBoundingClientRect();
+                if (!rect.width || !rect.height) {
+                  issues.push(`${selector} has no rendered area`);
+                  continue;
+                }
+                if (rect.left < -1 || rect.top < -1 || rect.right > innerWidth + 1 || rect.bottom > innerHeight + 1)
+                  issues.push(`${selector} outside viewport: ${JSON.stringify(rect.toJSON())}`);
+                for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+                  const style = getComputedStyle(ancestor);
+                  const bounds = ancestor.getBoundingClientRect();
+                  if (/(hidden|clip|auto|scroll)/.test(style.overflowX) && (rect.left < bounds.left - 1 || rect.right > bounds.right + 1))
+                    issues.push(`${selector} clipped horizontally by ${ancestor.className}`);
+                  if (/(hidden|clip|auto|scroll)/.test(style.overflowY) && (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1))
+                    issues.push(`${selector} clipped vertically by ${ancestor.className}`);
+                }
+              }
+            }
+            const tray = document.querySelector(".tray-content");
+            const trayList = document.querySelector(".tray-content ol");
+            const items = [...document.querySelectorAll(".tray-item")].map((item) => item.getBoundingClientRect());
+            if (items.some((item) => Math.abs(item.top - items[0].top) > 1)) issues.push("tray items wrapped to multiple rows");
+            if (items.length === 12 && ![tray, trayList].some((element) => element && element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)))
+              issues.push("long progression has no horizontally scrollable tray container");
+            return { documentWidth, documentHeight, scrollX, scrollY, boxes, issues };
+          });
+          const state = `${chord}, focus ${position}, tray ${trayCount}`;
+          measurements.push({ state, ...geometry });
+          failures.push(...geometry.issues.map((issue) => `${state}: ${issue}`));
+          if (((width === 360 && height === 640) || width >= 600) && chord === "C major" && position === 0 && trayCount !== 1)
+            await page.screenshot({ path: testInfo.outputPath(`adaptive-${trayCount === 0 ? "empty" : "overflow"}.png`) });
+        }
+      }
+    }
+    const measurementPath = testInfo.outputPath("adaptive-layout-measurements.json");
+    await writeFile(measurementPath, JSON.stringify(measurements, null, 2));
+    await testInfo.attach("adaptive-layout-measurements", { path: measurementPath, contentType: "application/json" });
+    expect(failures.slice(0, 12), `${failures.length} adaptive geometry failures at ${width}×${height}; full measurements attached`).toEqual([]);
+  });
 }
 
 test("explore, collect, replay, remove and clear ephemeral chords", async ({
@@ -271,16 +442,24 @@ for (const [width, height] of [
     const slider = page.getByRole("slider", { name: "Instrument focus" });
     const initial = await slider.boundingBox();
     if (!initial) throw new Error("Missing position slider");
-    expect(initial.height).toBeCloseTo(height / 2, 0);
+    const playingArea = await page.locator(".playing-area").boundingBox();
+    if (!playingArea) throw new Error("Missing playing area");
+    expect(rail.y).toBeGreaterThanOrEqual(playingArea.y);
+    expect(rail.y + rail.height).toBeLessThanOrEqual(playingArea.y + playingArea.height + 1);
+    expect(initial.width).toBeGreaterThanOrEqual(44);
+    expect(initial.height).toBeGreaterThanOrEqual(44);
+    expect(initial.y).toBeGreaterThanOrEqual(rail.y);
+    expect(initial.y + initial.height).toBeLessThanOrEqual(rail.y + rail.height + 1);
     const canScroll = await page.evaluate(
       () => document.documentElement.scrollHeight > innerHeight,
     );
     if (canScroll) {
-      await page.mouse.wheel(0, height);
+      await page.evaluate((distance) => scrollTo(0, distance), height);
       await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      const offset = await page.evaluate(() => scrollY);
       const scrolled = await slider.boundingBox();
       if (!scrolled) throw new Error("Missing position slider after scrolling");
-      expect(scrolled.y).toBeCloseTo(initial.y, 0);
+      expect(scrolled.y + offset).toBeCloseTo(initial.y, 0);
       expect(scrolled.height).toBeCloseTo(initial.height, 0);
       await page.evaluate(() => scrollTo(0, 0));
     }
