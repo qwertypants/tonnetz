@@ -115,3 +115,24 @@ test("every chord has a complete, compact, three-string voicing in every offered
       );
     }
 });
+
+test("playback follows the exact piano or guitar voicing at every position", async () => {
+  const { playbackNotes } = await import("./voicings");
+  const chord = { root: 0, quality: "major" } as const;
+  const piano = [
+    [48, 52, 55],
+    [48, 52, 55],
+    [60, 64, 67],
+    [72, 76, 79],
+  ];
+  const guitar = [
+    [64, 60, 55],
+    [64, 60, 55],
+    [67, 64, 60],
+    [72, 67, 64],
+  ];
+  for (const [index, focus] of focusStops.entries()) {
+    assert.deepEqual(playbackNotes(chord, focus, "piano"), piano[index]);
+    assert.deepEqual(playbackNotes(chord, focus, "guitar"), guitar[index]);
+  }
+});

@@ -1,7 +1,6 @@
-import { midiNotes, type Chord } from "./music";
 let context: AudioContext | undefined;
 let voices: { oscillator: OscillatorNode; gain: GainNode }[] = [];
-export async function playChord(chord: Chord) {
+export async function playNotes(notes: readonly number[]) {
   context ??= new AudioContext();
   await context.resume();
   const now = context.currentTime;
@@ -11,7 +10,7 @@ export async function playChord(chord: Chord) {
     voice.oscillator.stop(now + 0.15);
   }
   voices = [];
-  for (const midi of midiNotes(chord)) {
+  for (const midi of notes) {
     const fundamental = 440 * 2 ** ((midi - 69) / 12);
     for (const [harmonic, level] of [
       [1, 0.13],

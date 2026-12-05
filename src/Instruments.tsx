@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   chordName,
   chordNoteName,
@@ -202,8 +201,15 @@ function Guitar({
   );
 }
 
-export function Instruments({ chord }: { chord: Chord }) {
-  const [position, setPosition] = useState(0);
+export function Instruments({
+  chord,
+  position,
+  onPositionChange,
+}: {
+  chord: Chord;
+  position: number;
+  onPositionChange: (position: number) => void;
+}) {
   const focus = focusStops[position];
   const octave = focus.kind === "position" ? focus.octave : null;
   const range = focus.kind === "position" ? focus.range : null;
@@ -214,6 +220,9 @@ export function Instruments({ chord }: { chord: Chord }) {
       : `Piano octave ${focus.octave} · Guitar frets ${focus.range.min}–${focus.range.max}`;
   return (
     <>
+      <p className="compact-focus-detail" aria-live="polite">
+        {focus.label} · {detail}
+      </p>
       <div className="focus-slider-panel">
         <div className="focus-slider-heading">
           <label htmlFor="instrument-focus">Find your position</label>
@@ -233,7 +242,9 @@ export function Instruments({ chord }: { chord: Chord }) {
           value={position}
           aria-label="Instrument focus"
           aria-valuetext={`${focus.label}. ${detail}`}
-          onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
+          onChange={(event) =>
+            onPositionChange(event.currentTarget.valueAsNumber)
+          }
           style={{
             background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${(position / (focusStops.length - 1)) * 100}%, #475242 ${(position / (focusStops.length - 1)) * 100}%, #475242 100%) center / 100% 4px no-repeat`,
           }}

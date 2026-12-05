@@ -13,8 +13,9 @@ import {
   tiles,
   type Chord,
 } from "./music";
-import { closeAudio, playChord } from "./audio";
+import { closeAudio, playNotes } from "./audio";
 import { Instruments } from "./Instruments";
+import { focusStops, playbackNotes, type PlaybackInstrument } from "./voicings";
 gsap.registerPlugin(useGSAP);
 type Saved = { id: number; chord: Chord };
 type Drag = { chord: Chord; x: number; y: number; over: boolean };
@@ -27,6 +28,8 @@ export default function App() {
   const [drag, setDrag] = useState<Drag | null>(null),
     [error, setError] = useState(""),
     [announcement, setAnnouncement] = useState("");
+  const [position, setPosition] = useState(0);
+  const [instrument, setInstrument] = useState<PlaybackInstrument>("piano");
   const nextId = useRef(0),
     gesture = useRef<{
       chord: Chord;
@@ -61,12 +64,23 @@ export default function App() {
   useEffect(() => () => closeAudio(), []);
   const motion = () =>
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sound = (
+    chord: Chord,
+    nextPosition: number,
+    nextInstrument: PlaybackInstrument,
+  ) => {
+    setError("");
+    void playNotes(
+      playbackNotes(chord, focusStops[nextPosition], nextInstrument),
+    ).catch(() => setError("Sound could not start. Tap a chord to try again."));
+  };
+  const changePosition = (nextPosition: number) => {
+    setPosition(nextPosition);
+    sound(selected, nextPosition, instrument);
+  };
   const play = contextSafe((chord: Chord) => {
     setSelected(chord);
-    setError("");
-    void playChord(chord).catch(() =>
-      setError("Sound could not start. Tap a chord to try again."),
-    );
+    sound(chord, position, instrument);
     if (motion())
       gsap.fromTo(
         ".selected-name",
@@ -163,6 +177,15 @@ export default function App() {
           <span className="brand-dot">.</span>
         </a>
         <span className="header-note">A LITTLE SPACE FOR HARMONY</span>
+        <details className="help">
+          <summary>Help</summary>
+          <p>
+            Tap a triangle to hear its chord. Each neighbor shares a note. Use
+            Position to hear the highlighted voicing on your chosen instrument.
+            In All, playback uses a low-position voicing. Keep a chord with + or drag it into your progression, then tap to
+            replay.
+          </p>
+        </details>
         <Volume2 size={18} aria-label="Sound enabled" />
       </header>
       <main>
@@ -175,109 +198,159 @@ export default function App() {
           </h1>
           <p>Tap a triangle. Find a feeling. Keep what resonates.</p>
         </div>
-        <section className="explorer enter" aria-label="Tonnetz chord explorer">
-          <div className="section-top">
-            <span className="section-label">01 / EXPLORE</span>
-            <div className="legend">
-              <span className="major-dot" /> major{" "}
-              <span className="minor-dot" /> minor
-            </div>
+        <div className="playing-area">
+          <div className="position-rail">
+            <label htmlFor="compact-focus">Position</label>
+            <input
+              id="compact-focus"
+              type="range"
+              min="0"
+              max={focusStops.length - 1}
+              step="1"
+              value={position}
+              aria-label="Instrument focus"
+              aria-orientation="vertical"
+              aria-valuetext={focusStops[position].label}
+              onChange={(event) =>
+                changePosition(event.currentTarget.valueAsNumber)
+              }
+            />
+            <output htmlFor="compact-focus" aria-hidden="true">
+              {focusStops[position].label}
+            </output>
           </div>
-          <svg
-            className="tonnetz"
-            viewBox="0 0 665 346"
-            aria-label="Tonnetz, tap a triangle to hear its chord"
+          <section
+            className="explorer enter"
+            aria-label="Tonnetz chord explorer"
           >
-            <defs>
-              <radialGradient id="glow">
-                <stop stopColor="#c4df9b" stopOpacity=".12" />
-                <stop offset="1" stopColor="#c4df9b" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <ellipse cx="330" cy="170" rx="330" ry="190" fill="url(#glow)" />
-            {tiles.map((tile) => (
-              <g
-                key={chordId(tile.chord)}
-                className={`tile ${tile.chord.quality} ${chordId(selected) === chordId(tile.chord) ? "selected" : ""}`}
-                role="button"
-                tabIndex={0}
-                aria-label={`${rootName(tile.chord)} ${tile.chord.quality}`}
-                aria-pressed={chordId(selected) === chordId(tile.chord)}
-                onPointerDown={(e) => pointerDown(e, tile.chord)}
-                onPointerMove={pointerMove}
-                onPointerUp={pointerUp}
-                onPointerCancel={() => {
-                  gesture.current = null;
-                  setDrag(null);
-                  suppressClick.current = true;
-                }}
-                onClick={() => {
-                  if (!suppressClick.current) play(tile.chord);
-                  suppressClick.current = false;
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    play(tile.chord);
-                  }
-                }}
-              >
-                <polygon
-                  points={tile.vertices.map((p) => `${p.x},${p.y}`).join(" ")}
-                />
-                <text x={tile.x} y={tile.y + 6}>
-                  {chordName(tile.chord)}
-                </text>
-              </g>
-            ))}
-            <g className="lattice-notes" aria-hidden="true">
-              {points.map((p, i) => (
-                <g key={i}>
-                  <circle cx={p.x} cy={p.y} r="10" />
-                  <text x={p.x} y={p.y + 3}>
-                    {noteName(p.pitch)}
+            <div className="section-top">
+              <span className="section-label">01 / EXPLORE</span>
+              <div className="legend">
+                <span className="major-dot" /> major{" "}
+                <span className="minor-dot" /> minor
+              </div>
+            </div>
+            <svg
+              className="tonnetz"
+              viewBox="0 0 665 346"
+              aria-label="Tonnetz, tap a triangle to hear its chord"
+            >
+              <defs>
+                <radialGradient id="glow">
+                  <stop stopColor="#c4df9b" stopOpacity=".12" />
+                  <stop offset="1" stopColor="#c4df9b" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <ellipse cx="330" cy="170" rx="330" ry="190" fill="url(#glow)" />
+              {tiles.map((tile) => (
+                <g
+                  key={chordId(tile.chord)}
+                  className={`tile ${tile.chord.quality} ${chordId(selected) === chordId(tile.chord) ? "selected" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${rootName(tile.chord)} ${tile.chord.quality}`}
+                  aria-pressed={chordId(selected) === chordId(tile.chord)}
+                  onPointerDown={(e) => pointerDown(e, tile.chord)}
+                  onPointerMove={pointerMove}
+                  onPointerUp={pointerUp}
+                  onPointerCancel={() => {
+                    gesture.current = null;
+                    setDrag(null);
+                    suppressClick.current = true;
+                  }}
+                  onClick={() => {
+                    if (!suppressClick.current) play(tile.chord);
+                    suppressClick.current = false;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      play(tile.chord);
+                    }
+                  }}
+                >
+                  <polygon
+                    points={tile.vertices.map((p) => `${p.x},${p.y}`).join(" ")}
+                  />
+                  <text x={tile.x} y={tile.y + 6}>
+                    {chordName(tile.chord)}
                   </text>
                 </g>
               ))}
-            </g>
-          </svg>
-          <div className="layout-caption">
-            <span>
-              Every triangle is a chord. Every neighbor shares a note.
-            </span>
-            <span className="drag-hint">
-              DRAG TO COLLECT <ArrowDown size={12} />
-            </span>
-          </div>
-        </section>
-        <section
-          className="instruments enter"
-          aria-label="Selected chord on instruments"
-        >
-          <div className="chord-heading">
-            <div className="selected-name">
-              <h2>{chordName(selected)}</h2>
-              <span>{selected.quality} triad</span>
+              <g className="lattice-notes" aria-hidden="true">
+                {points.map((p, i) => (
+                  <g key={i}>
+                    <circle cx={p.x} cy={p.y} r="10" />
+                    <text x={p.x} y={p.y + 3}>
+                      {noteName(p.pitch)}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            </svg>
+            <div className="layout-caption">
+              <span>
+                Every triangle is a chord. Every neighbor shares a note.
+              </span>
+              <span className="drag-hint">
+                DRAG TO COLLECT <ArrowDown size={12} />
+              </span>
             </div>
-            <div className="tone-list">
-              {pitchClasses(selected).map((p, i) => (
-                <span key={p}>
-                  <b>{chordNoteName(selected, p)}</b>
-                  <small>{["root", "third", "fifth"][i]}</small>
-                </span>
-              ))}
+          </section>
+          <section
+            className="instruments enter"
+            aria-label="Selected chord on instruments"
+          >
+            <div className="chord-heading">
+              <div className="selected-name">
+                <h2>{chordName(selected)}</h2>
+                <span>{selected.quality} triad</span>
+              </div>
+              <div className="tone-list">
+                {pitchClasses(selected).map((p, i) => (
+                  <span key={p}>
+                    <b>{chordNoteName(selected, p)}</b>
+                    <small>{["root", "third", "fifth"][i]}</small>
+                  </span>
+                ))}
+              </div>
+              <button
+                className="add-button"
+                onClick={() => add(selected)}
+                aria-label={`Add ${chordName(selected)} to tray`}
+              >
+                <Plus size={17} />
+                <span>Keep chord</span>
+              </button>
             </div>
-            <button
-              className="add-button"
-              onClick={() => add(selected)}
-              aria-label={`Add ${chordName(selected)} to tray`}
+            <div
+              className="playback-instrument"
+              role="group"
+              aria-label="Playback instrument"
             >
-              <Plus size={17} />
-              <span>Keep chord</span>
-            </button>
-          </div>
-          <Instruments chord={selected} />
-        </section>
+              <span>Play</span>
+              {(["piano", "guitar"] satisfies PlaybackInstrument[]).map(
+                (choice) => (
+                  <button
+                    key={choice}
+                    aria-pressed={instrument === choice}
+                    onClick={() => {
+                      setInstrument(choice);
+                      sound(selected, position, choice);
+                    }}
+                  >
+                    {choice === "piano" ? "Piano" : "Guitar"}
+                  </button>
+                ),
+              )}
+            </div>
+            <Instruments
+              chord={selected}
+              position={position}
+              onPositionChange={changePosition}
+            />
+          </section>
+        </div>
         {error && (
           <p className="audio-error" role="alert">
             {error}

@@ -63,3 +63,18 @@ export function guitarVoicing(
   }
   return best;
 }
+
+export type PlaybackInstrument = "piano" | "guitar";
+
+export function playbackNotes(
+  chord: Chord,
+  focus: FocusStop,
+  instrument: PlaybackInstrument,
+) {
+  if (instrument === "piano")
+    return pianoVoicing(chord, focus.kind === "position" ? focus.octave : 3);
+  return guitarVoicing(
+    chord,
+    focus.kind === "position" ? focus.range : { min: 0, max: 4 },
+  ).map((note) => note.midi);
+}
