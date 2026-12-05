@@ -8,6 +8,51 @@ async function openExplorer(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+test("Duo portrait uses the safe width and keeps the explorer in view", async ({ page }) => {
+  await page.setViewportSize({ width: 469, height: 684 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExplorer(page);
+  const insets = { left: 8, right: 85, bottom: 12 };
+  await page.addStyleTag({
+    content: `:root { --safe-left: ${insets.left}px; --safe-right: ${insets.right}px; --safe-bottom: ${insets.bottom}px; }`,
+  });
+
+  const layout = () => page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return {
+      header: box("header"),
+      map: box(".tonnetz"),
+      piano: box(".piano"),
+      tray: box(".tray"),
+      footer: box("footer"),
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+    };
+  });
+
+  const outer = await layout();
+  expect(outer.header.left).toBeGreaterThanOrEqual(insets.left);
+  expect(outer.header.right).toBeLessThanOrEqual(469 - insets.right);
+  expect(outer.map.width).toBeGreaterThanOrEqual(300);
+  expect(outer.piano.top).toBeGreaterThan(outer.map.bottom);
+  expect(outer.tray.bottom).toBeLessThan(outer.footer.bottom);
+  expect(outer.footer.bottom).toBeLessThanOrEqual(684 - insets.bottom);
+  expect([outer.width, outer.height]).toEqual([469, 684]);
+
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  await page.setViewportSize({ width: 664, height: 780 });
+
+  const inner = await layout();
+  expect(inner.piano.top).toBeGreaterThan(inner.map.bottom);
+  expect(inner.piano.width).toBeGreaterThan(outer.piano.width);
+  expect(inner.tray.right).toBeLessThanOrEqual(664 - insets.right);
+  expect(inner.footer.bottom).toBeLessThanOrEqual(780 - insets.bottom);
+  expect([inner.width, inner.height]).toEqual([664, 780]);
+  await expect(page.getByRole("button", { name: "A minor", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Play Am from tray" })).toBeVisible();
+});
+
 for (const [width, height, safeBottom = 0] of [
   [360, 640],
   [360, 780],

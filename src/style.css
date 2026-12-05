@@ -24,6 +24,10 @@
   --muted: #a1aaa9;
   --line: #30383b;
   --accent: var(--lime);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   color-scheme: dark;
 }
 * {
@@ -937,11 +941,13 @@ summary:focus-visible {
 }
 
 @media screen {
+  #root {
+    container: workspace / inline-size;
+    padding-inline: var(--safe-left) var(--safe-right);
+  }
   .app {
-    --usable-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: env(safe-area-inset-top, 0px)
-      max(12px, env(safe-area-inset-right, 0px))
-      env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+    --usable-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    padding: var(--safe-top) 12px var(--safe-bottom) 4px;
   }
   header {
     min-height: 44px;
@@ -1266,19 +1272,18 @@ summary:focus-visible {
     font-size: 13px;
   }
 }
-/* A wider portrait window should not make the stacked diagrams taller than it. */
-@media (max-width: 600px) {
+/* The system status area can reserve space on either side of the window. */
+@container workspace (width <= 600px) {
   .app {
-    max-width: max(360px, calc(100dvh - 280px));
+    max-width: max(360px, calc(var(--usable-height) - 280px));
   }
 }
 
 /* With enough width, keep the map and complete instrument stack together. */
-@media (min-width: 601px) {
+@container workspace (width > 600px) {
   .app {
     max-width: 1280px;
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-inline: 12px 16px;
   }
   .playing-area {
     grid-template-columns: 44px minmax(0, 1fr) minmax(240px, min(42%, calc((var(--usable-height) - 350px) * 2.1)));
@@ -1313,51 +1318,53 @@ summary:focus-visible {
 }
 
 /* Short windows use a single tray row and reserve height for playable content. */
-@media (min-width: 601px) and (max-height: 500px) {
-  .playing-area {
-    grid-template-columns: 44px minmax(0, 1fr) 240px;
-    gap: 8px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
-  .tonnetz {
-    max-width: calc((var(--usable-height) - 170px) * 1.92);
-  }
-  .instrument-grid {
-    gap: 2px;
-  }
-  .tray {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    margin-left: 52px;
-  }
-  .tray-heading {
-    gap: 4px;
-    padding: 0 6px;
-  }
-  .tray-heading h2 {
-    max-width: 100px;
-    font-size: 9px;
-  }
-  .tray-heading h2 > svg {
-    display: none;
-  }
-  .tray-content {
-    min-width: 0;
-    min-height: 54px;
-    padding: 4px 6px;
-  }
-  .tray-empty {
-    min-height: 44px;
-  }
-  .piano {
-    height: max(32px, min(42.85px, calc((var(--usable-height) - 242px) * .38)));
-  }
-  .guitar {
-    height: max(50px, min(70.34px, calc((var(--usable-height) - 242px) * .62)));
-  }
-  footer {
-    display: none;
+@media (max-height: 500px) {
+  @container workspace (width > 600px) {
+    .playing-area {
+      grid-template-columns: 44px minmax(0, 1fr) 240px;
+      gap: 8px;
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+    .tonnetz {
+      max-width: calc((var(--usable-height) - 170px) * 1.92);
+    }
+    .instrument-grid {
+      gap: 2px;
+    }
+    .tray {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      margin-left: 52px;
+    }
+    .tray-heading {
+      gap: 4px;
+      padding: 0 6px;
+    }
+    .tray-heading h2 {
+      max-width: 100px;
+      font-size: 9px;
+    }
+    .tray-heading h2 > svg {
+      display: none;
+    }
+    .tray-content {
+      min-width: 0;
+      min-height: 54px;
+      padding: 4px 6px;
+    }
+    .tray-empty {
+      min-height: 44px;
+    }
+    .piano {
+      height: max(32px, min(42.85px, calc((var(--usable-height) - 242px) * .38)));
+    }
+    .guitar {
+      height: max(50px, min(70.34px, calc((var(--usable-height) - 242px) * .62)));
+    }
+    footer {
+      display: none;
+    }
   }
 }
