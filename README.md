@@ -2,7 +2,7 @@
 
 A mobile-first chord explorer. Tap a triangle to hear its chord and see its notes on piano and guitar. Drag chords into the temporary tray, then tap to hear them again. The plus button also collects the selected chord without dragging.
 
-The layout contains all 12 major and 12 minor triads. By default, the instruments show all matching chord tones. Each Focus selector can instead highlight a playable voicing: three piano keys in octave 3, 4, or 5, or a compact guitar triad in a chosen fret range. Guitar focus marks three adjacent strings; × means skip that string and 0 means play it open. Focus stays selected while you explore chords. These controls affect the diagrams; playback keeps its existing register. Sound is synthesized locally using Web Audio. The tray clears on reload.
+The layout contains all 12 major and 12 minor triads. One shared position slider updates both instruments together. Choose All, Low, Middle, or High. The piano keeps a fixed C3–B6 view; the guitar keeps its full fretboard. Focused voicings stand out while other matching notes remain visible in softer colors. Low pairs piano octave 3 with guitar frets 0–4, Middle pairs octave 4 with frets 3–7, and High pairs octave 5 with frets 8–12. These are visual position choices, not equivalent sounding registers across instruments. Guitar focus marks three adjacent strings; × means skip that string for the focused chord and 0 means play it open. The slider stays selected as you explore. Playback keeps its existing register. Sound is synthesized locally using Web Audio. The tray clears on reload.
 
 ## Development
 

@@ -7,18 +7,19 @@ import {
   type Chord,
 } from "./music";
 
-export const pianoOptions = [
-  { value: "all", label: "All notes", octave: null },
-  { value: "3", label: "Octave 3", octave: 3 },
-  { value: "4", label: "Octave 4", octave: 4 },
-  { value: "5", label: "Octave 5", octave: 5 },
-];
-export const guitarOptions = [
-  { value: "all", label: "All notes", range: null },
-  { value: "0", label: "Frets 0–4", range: { min: 0, max: 4 } },
-  { value: "3", label: "Frets 3–7", range: { min: 3, max: 7 } },
-  { value: "5", label: "Frets 5–9", range: { min: 5, max: 9 } },
-  { value: "8", label: "Frets 8–12", range: { min: 8, max: 12 } },
+type FocusStop =
+  | { kind: "all"; label: string }
+  | {
+      kind: "position";
+      label: string;
+      octave: number;
+      range: { min: number; max: number };
+    };
+export const focusStops: FocusStop[] = [
+  { kind: "all", label: "All" },
+  { kind: "position", label: "Low", octave: 3, range: { min: 0, max: 4 } },
+  { kind: "position", label: "Middle", octave: 4, range: { min: 3, max: 7 } },
+  { kind: "position", label: "High", octave: 5, range: { min: 8, max: 12 } },
 ];
 export function pianoVoicing(chord: Chord, octave: number) {
   return midiNotes(chord).map((midi) => midi + (octave - 3) * 12);

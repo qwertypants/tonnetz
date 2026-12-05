@@ -1,4 +1,4 @@
-import { guitarOptions, guitarVoicing, pianoVoicing } from "./voicings";
+import { focusStops, guitarVoicing, pianoVoicing } from "./voicings";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -91,8 +91,8 @@ test("guitar focus gives the familiar C triads at open and middle positions", ()
 });
 test("every chord has a complete, compact, three-string voicing in every offered range", () => {
   for (const tile of tiles)
-    for (const option of guitarOptions) {
-      if (!option.range) continue;
+    for (const option of focusStops) {
+      if (option.kind === "all") continue;
       const positions = guitarVoicing(tile.chord, option.range);
       assert.equal(
         positions.length,

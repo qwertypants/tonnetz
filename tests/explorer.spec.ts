@@ -158,57 +158,77 @@ test("playback produces a real audio signal at the selected pitches", async ({
     .toBe(18);
 });
 
-test("instrument focus shows specific playable positions and follows chord changes", async ({
+test("shared slider focuses both instruments while preserving other chord positions", async ({
   page,
 }) => {
   await page.goto("./");
-  await expect(page.locator(".piano .lit")).toHaveCount(6);
-  await page.getByRole("combobox", { name: "Piano focus" }).selectOption("4");
-  await expect(page.getByText("Play C4 · E4 · G4")).toBeVisible();
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  await expect(slider).toHaveValue("0");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.locator(".piano .lit")).toHaveCount(12);
+  const totalGuitar = await page.locator(".guitar [data-fret]").count();
+  expect(totalGuitar).toBeGreaterThan(3);
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("1");
+  await expect(page.getByText("Play C3 · E3 · G3")).toBeVisible();
   await expect(page.locator(".piano .lit")).toHaveCount(3);
+  await expect(page.locator(".piano .context-key")).toHaveCount(9);
+  await expect(page.locator(".guitar .voicing-note")).toHaveCount(3);
+  await expect(page.locator(".guitar .context-note")).toHaveCount(
+    totalGuitar - 3,
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("2");
+  await expect(page.getByText("Play C4 · E4 · G4")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /C chord tones on a standard/ }),
+  ).toHaveAccessibleName(/string 1 fret 3, string 2 fret 5, string 3 fret 5/);
   expect(
     await page
       .locator(".piano .lit")
       .evaluateAll((keys) =>
-        keys.map((key) => Number(key.getAttribute("data-midi"))),
+        keys.map((k) => Number(k.getAttribute("data-midi"))),
       ),
   ).toEqual([60, 64, 67]);
-  await page.getByRole("combobox", { name: "Guitar focus" }).selectOption("0");
-  const guitar = page.getByRole("img", { name: /C chord tones on a standard/ });
-  await expect(guitar).toHaveAccessibleName(
-    /string 1 fret 0, string 2 fret 1, string 3 fret 0, skip other strings/,
-  );
-  await expect(
-    page.locator(".guitar .root-note, .guitar .chord-note"),
-  ).toHaveCount(3);
-  await expect(
-    page.locator(".guitar .string-status").filter({ hasText: "×" }),
-  ).toHaveCount(3);
-  await page.getByRole("combobox", { name: "Guitar focus" }).selectOption("3");
-  await expect(guitar).toHaveAccessibleName(
-    /string 1 fret 3, string 2 fret 5, string 3 fret 5/,
-  );
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("3");
+  await expect(page.getByText("Play C5 · E5 · G5")).toBeVisible();
+  const frets = await page
+    .locator(".guitar .voicing-note")
+    .evaluateAll((notes) =>
+      notes.map((n) => Number(n.getAttribute("data-fret"))),
+    );
+  expect(frets.every((f) => f >= 8 && f <= 12)).toBe(true);
   await page.getByRole("button", { name: "A minor", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Piano focus" })).toHaveValue(
-    "4",
-  );
-  await expect(
-    page.getByRole("combobox", { name: "Guitar focus" }),
-  ).toHaveValue("3");
-  await expect(page.getByText("Play A4 · C5 · E5")).toBeVisible();
-  await expect(page.locator(".piano .lit")).toHaveCount(3);
-  await expect(
-    page.locator(".guitar .root-note, .guitar .chord-note"),
-  ).toHaveCount(3);
-  await page.getByRole("combobox", { name: "Piano focus" }).selectOption("all");
-  await page
-    .getByRole("combobox", { name: "Guitar focus" })
-    .selectOption("all");
-  await expect(page.locator(".piano .lit")).toHaveCount(6);
-  await expect(page.locator(".guitar .string-status")).toHaveCount(0);
+  await expect(slider).toHaveValue("3");
+  await expect(page.getByText("Play A5 · C6 · E6")).toBeVisible();
+  await expect(page.locator(".piano .context-key")).toHaveCount(9);
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(slider).toHaveValue("0");
+  await expect(page.locator(".piano .lit")).toHaveCount(12);
+  await expect(page.locator(".guitar .context-note")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("shared slider responds to direct touch or pointer input", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("./");
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("Missing focus slider");
+  const position = { x: 12 + ((box.width - 24) * 2) / 3, y: box.height / 2 };
+  if (isMobile) await slider.tap({ position });
+  else await slider.click({ position });
+  await expect(slider).toHaveValue("2");
+  await expect(page.getByText("Play C4 · E4 · G4")).toBeVisible();
+  await expect(page.locator(".guitar .voicing-note")).toHaveCount(3);
 });

@@ -9,24 +9,27 @@ import {
   type Chord,
 } from "./music";
 import {
-  guitarOptions,
+  focusStops,
   guitarVoicing,
   noteWithOctave,
-  pianoOptions,
   pianoVoicing,
 } from "./voicings";
 
 function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
-  const base = ((octave ?? 3) + 1) * 12;
+  const base = 48;
   const voicing = octave === null ? null : pianoVoicing(chord, octave);
   const highlighted = (pitch: number) =>
     voicing ? voicing.includes(base + pitch) : chordTone(chord, pitch);
-  const white = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23];
-  const black = [1, 3, 6, 8, 10, 13, 15, 18, 20, 22];
+  const white = Array.from({ length: 4 }, (_, octave) =>
+    [0, 2, 4, 5, 7, 9, 11].map((p) => p + octave * 12),
+  ).flat();
+  const black = Array.from({ length: 4 }, (_, octave) =>
+    [1, 3, 6, 8, 10].map((p) => p + octave * 12),
+  ).flat();
   return (
     <svg
       className="piano"
-      viewBox="0 0 560 138"
+      viewBox="0 0 1120 200"
       role="img"
       aria-label={`${chordName(chord)} notes on piano${octave === null ? "" : `, octave ${octave}`}: ${pitchClasses(
         chord,
@@ -35,21 +38,26 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
         .join(", ")}`}
     >
       {white.map((p, i) => (
-        <g key={p}>
+        <g
+          key={p}
+          className={voicing && !highlighted(p) ? "piano-context" : ""}
+        >
           <rect
             data-midi={base + p}
-            className={`white-key ${highlighted(p) ? "lit" : ""}`}
+            className={`white-key ${highlighted(p) ? "lit" : chordTone(chord, p) ? "context-key" : ""}`}
             x={i * 40 + 1}
             y="1"
             width="38"
-            height="132"
+            height="194"
             rx="5"
           />
-          {highlighted(p) && (
+          {chordTone(chord, p) && (
             <>
-              <circle cx={i * 40 + 20} cy="100" r="3" />
-              <text x={i * 40 + 20} y="122">
-                {chordNoteName(chord, p)}
+              <circle cx={i * 40 + 20} cy="154" r="3" />
+              <text x={i * 40 + 20} y="184">
+                {p % 12 === 0
+                  ? `C${Math.floor((base + p) / 12) - 1}`
+                  : chordNoteName(chord, p)}
               </text>
             </>
           )}
@@ -58,19 +66,24 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
       {black.map((p) => {
         const x = white.filter((w) => w < p).length * 40;
         return (
-          <g key={p}>
+          <g
+            key={p}
+            className={voicing && !highlighted(p) ? "piano-context" : ""}
+          >
             <rect
               data-midi={base + p}
-              className={`black-key ${highlighted(p) ? "lit" : ""}`}
+              className={`black-key ${highlighted(p) ? "lit" : chordTone(chord, p) ? "context-key" : ""}`}
               x={x - 12}
               y="0"
               width="24"
-              height="79"
+              height="114"
               rx="4"
             />
-            {highlighted(p) && (
-              <text className="black-label" x={x} y="65">
-                {chordNoteName(chord, p)}
+            {chordTone(chord, p) && (
+              <text className="black-label" x={x} y="97">
+                {p % 12 === 0
+                  ? `C${Math.floor((base + p) / 12) - 1}`
+                  : chordNoteName(chord, p)}
               </text>
             )}
           </g>
@@ -150,8 +163,19 @@ function Guitar({
           {Array.from(
             { length: 13 },
             (_, fret) =>
-              highlighted(string, fret) && (
-                <g key={fret} data-string={string + 1} data-fret={fret}>
+              chordTone(chord, midi + fret) && (
+                <g
+                  key={fret}
+                  data-string={string + 1}
+                  data-fret={fret}
+                  className={
+                    voicing
+                      ? highlighted(string, fret)
+                        ? "voicing-note"
+                        : "context-note"
+                      : ""
+                  }
+                >
                   <circle
                     className={
                       (midi + fret) % 12 === chord.root
@@ -179,80 +203,82 @@ function Guitar({
 }
 
 export function Instruments({ chord }: { chord: Chord }) {
-  const [pianoFocus, setPianoFocus] = useState(pianoOptions[0]);
-  const [guitarFocus, setGuitarFocus] = useState(guitarOptions[0]);
-  const pianoNotes =
-    pianoFocus.octave === null ? null : pianoVoicing(chord, pianoFocus.octave);
-  const guitarNotes = guitarFocus.range
-    ? guitarVoicing(chord, guitarFocus.range)
-    : null;
+  const [position, setPosition] = useState(0);
+  const focus = focusStops[position];
+  const octave = focus.kind === "position" ? focus.octave : null;
+  const range = focus.kind === "position" ? focus.range : null;
+  const notes = octave === null ? null : pianoVoicing(chord, octave);
+  const detail =
+    focus.kind === "all"
+      ? "Every chord position, in view"
+      : `Piano octave ${focus.octave} · Guitar frets ${focus.range.min}–${focus.range.max}`;
   return (
-    <div className="instrument-grid">
-      <div className="instrument">
-        <div className="instrument-label">
-          <span>PIANO</span>
-          <span>CHORD TONES</span>
+    <>
+      <div className="focus-slider-panel">
+        <div className="focus-slider-heading">
+          <label htmlFor="instrument-focus">Find your position</label>
+          <span>
+            {focus.label === "All"
+              ? "ALL POSITIONS"
+              : `${focus.label.toUpperCase()} FOCUS`}
+          </span>
         </div>
-        <label className="focus-control">
-          Focus
-          <select
-            aria-label="Piano focus"
-            value={pianoFocus.value}
-            onChange={(event) => {
-              const option = pianoOptions.find(
-                (o) => o.value === event.target.value,
-              );
-              if (option) setPianoFocus(option);
-            }}
-          >
-            {pianoOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Piano chord={chord} octave={pianoFocus.octave} />
-        {pianoNotes && (
-          <p className="focus-caption" aria-live="polite">
-            Play{" "}
-            {pianoNotes.map((midi) => noteWithOctave(chord, midi)).join(" · ")}
-          </p>
-        )}
-      </div>
-      <div className="instrument">
-        <div className="instrument-label">
-          <span>GUITAR</span>
-          <span>STANDARD · E A D G B E</span>
+        <input
+          id="instrument-focus"
+          className="focus-slider"
+          type="range"
+          min="0"
+          max={focusStops.length - 1}
+          step="1"
+          value={position}
+          aria-label="Instrument focus"
+          aria-valuetext={`${focus.label}. ${detail}`}
+          onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
+          style={{
+            background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${(position / (focusStops.length - 1)) * 100}%, #475242 ${(position / (focusStops.length - 1)) * 100}%, #475242 100%) center / 100% 4px no-repeat`,
+          }}
+        />
+        <div className="focus-stops" aria-hidden="true">
+          {focusStops.map((stop, index) => (
+            <span
+              key={stop.label}
+              className={index === position ? "active" : ""}
+            >
+              {stop.label}
+            </span>
+          ))}
         </div>
-        <label className="focus-control">
-          Focus
-          <select
-            aria-label="Guitar focus"
-            value={guitarFocus.value}
-            onChange={(event) => {
-              const option = guitarOptions.find(
-                (o) => o.value === event.target.value,
-              );
-              if (option) setGuitarFocus(option);
-            }}
-          >
-            {guitarOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Guitar chord={chord} range={guitarFocus.range} />
-        {guitarNotes && (
-          <p className="focus-caption" aria-live="polite">
-            {guitarNotes.length
-              ? "Play marked strings only · × skip · 0 open"
-              : "No compact triad in this range. Try a neighboring range."}
-          </p>
-        )}
+        <p className="focus-detail" aria-live="polite">
+          {detail}
+        </p>
       </div>
-    </div>
+      <div className="instrument-grid">
+        <div className="instrument">
+          <div className="instrument-label">
+            <span>PIANO</span>
+            <span>C3–B6</span>
+          </div>
+          <Piano chord={chord} octave={octave} />
+          {notes && (
+            <p className="focus-caption">
+              Play{" "}
+              {notes.map((midi) => noteWithOctave(chord, midi)).join(" · ")}
+            </p>
+          )}
+        </div>
+        <div className="instrument">
+          <div className="instrument-label">
+            <span>GUITAR</span>
+            <span>STANDARD · E A D G B E</span>
+          </div>
+          <Guitar chord={chord} range={range} />
+          {range && (
+            <p className="focus-caption">
+              Bright notes form the focused chord · × skip · 0 open
+            </p>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
