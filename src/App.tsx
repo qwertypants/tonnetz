@@ -84,8 +84,8 @@ export default function App() {
     if (motion())
       gsap.fromTo(
         ".selected-name",
-        { opacity: 0.4, y: 3 },
-        { opacity: 1, y: 0, duration: 0.3, overwrite: "auto" },
+        { y: 3 },
+        { y: 0, duration: 0.3, overwrite: "auto" },
       );
   });
   const add = contextSafe((chord: Chord) => {

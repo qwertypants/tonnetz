@@ -54,7 +54,7 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
           />
           {highlighted(p) && (
             <>
-              <circle cx={i * 40 + 20} cy="154" r="3" />
+              <circle cx={i * 40 + 20} cy="154" r="4" />
               <text x={i * 40 + 20} y="184">
                 {p % 12 === 0
                   ? noteWithOctave(chord, base + p)
@@ -78,9 +78,12 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
               rx="4"
             />
             {highlighted(p) && (
-              <text className="black-label" x={x} y="97">
-                {chordNoteName(chord, p)}
-              </text>
+              <>
+                <circle cx={x} cy="70" r="4" />
+                <text className="black-label" x={x} y="97">
+                  {chordNoteName(chord, p)}
+                </text>
+              </>
             )}
           </g>
         );
@@ -141,7 +144,7 @@ function Guitar({
       {frets
         .filter((fret) => [3, 5, 7, 9, 12].includes(fret))
         .map((fret) => (
-          <circle key={fret} cx={fretCenter(fret)} cy="80" r="3" fill="#596061" />
+          <circle key={fret} className="fret-marker" cx={fretCenter(fret)} cy="80" r="3" />
         ))}
       {guitarTuning.map((midi, string) => (
         <g key={midi}>
