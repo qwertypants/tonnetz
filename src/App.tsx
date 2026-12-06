@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Plus, X, Volume2, ArrowDown, AudioLines, Trash2, Piano, Guitar } from "lucide-react";
+import { Plus, X, Volume2, ArrowDown, AudioLines, Trash2, Piano, Guitar, Check, Play } from "lucide-react";
 import {
   chordId,
   chordName,
@@ -31,6 +31,7 @@ export default function App() {
     [announcement, setAnnouncement] = useState("");
   const [position, setPosition] = useState(0);
   const [instrument, setInstrument] = useState<PlaybackInstrument>("piano");
+  const [layerIds, setLayerIds] = useState<Set<number>>(() => new Set());
   const nextId = useRef(0),
     gesture = useRef<{
       chord: Chord;
@@ -95,11 +96,28 @@ export default function App() {
   useEffect(() => () => closeAudio(), []);
   const motion = () =>
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const playSound = (notes: readonly number[]) => {
+  const playSound = (notes: readonly number[], gainScale = 1) => {
     setError("");
-    void playNotes(notes).catch(() =>
+    void playNotes(notes, gainScale).catch(() =>
       setError("Sound could not start. Tap again to try."),
     );
+  };
+  const toggleLayer = (item: Saved) => {
+    const selected = !layerIds.has(item.id);
+    setLayerIds((ids) => {
+      const next = new Set(ids);
+      if (selected) next.add(item.id);
+      else next.delete(item.id);
+      return next;
+    });
+    setAnnouncement(`${chordName(item.chord)} ${selected ? "added to" : "removed from"} layers`);
+  };
+  const playLayers = () => {
+    const chords = tray.filter((item) => layerIds.has(item.id));
+    if (chords.length < 2) return;
+    const notes = [...new Set(chords.flatMap((item) => playbackNotes(item.chord, focusStops[position], instrument)))];
+    playSound(notes, Math.min(1, Math.sqrt(3 / notes.length)));
+    setAnnouncement(`Playing ${chords.length} chords together`);
   };
   const playLatticeNote = contextSafe((index: number) => {
     playSound([noteMidi(points[index].pitch)]);
@@ -176,6 +194,11 @@ export default function App() {
     { scope: root, dependencies: [chordId(selected), position, instrument], revertOnUpdate: true },
   );
   const remove = contextSafe((id: number, element: HTMLElement) => {
+    setLayerIds((ids) => {
+      const next = new Set(ids);
+      next.delete(id);
+      return next;
+    });
     const done = () =>
       setTray((items) => items.filter((item) => item.id !== id));
     if (motion())
@@ -263,7 +286,7 @@ export default function App() {
             Tap a note to hear it alone, or a triangle to hear its chord. Each neighbor shares a note. Use
             Position to hear the highlighted voicing on your chosen instrument.
             In All, playback uses a low-position voicing. Keep a chord with + or drag it into your progression, then tap to
-            replay.
+            replay. Select two or more chords in the tray and tap Play together to hear them at once.
           </p>
         </details>
         <Volume2 size={18} aria-label="Sound enabled" />
@@ -471,16 +494,23 @@ export default function App() {
             </span>
           </h2>
           {tray.length > 0 ? (
-            <button
-              className="clear"
-              onClick={() => {
-                setTray([]);
-                setAnnouncement("Tray cleared");
-              }}
-              aria-label="Clear tray"
-            >
-              <Trash2 size={13} /> Clear
-            </button>
+            <div className="tray-actions">
+              <button className="play-together" type="button" disabled={layerIds.size < 2}
+                onClick={playLayers} aria-label={`Play ${layerIds.size} selected ${layerIds.size === 1 ? "chord" : "chords"} together`}>
+                <Play size={13} aria-hidden="true" /> Play together
+              </button>
+              <button
+                className="clear"
+                onClick={() => {
+                  setTray([]);
+                  setLayerIds(new Set());
+                  setAnnouncement("Tray cleared");
+                }}
+                aria-label="Clear tray"
+              >
+                <Trash2 size={13} /> Clear
+              </button>
+            </div>
           ) : (
             <span className="temporary">JUST FOR NOW</span>
           )}
@@ -507,6 +537,11 @@ export default function App() {
                     <small>{String(i + 1).padStart(2, "0")}</small>
                     <b>{chordName(item.chord)}</b>
                     <span>{item.chord.quality}</span>
+                  </button>
+                  <button className="layer-toggle" type="button"
+                    aria-label={`${layerIds.has(item.id) ? "Remove" : "Add"} ${chordName(item.chord)} ${String(i + 1)} ${layerIds.has(item.id) ? "from" : "to"} layers`}
+                    aria-pressed={layerIds.has(item.id)} onClick={() => toggleLayer(item)}>
+                    {layerIds.has(item.id) ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
                   </button>
                   <button
                     className="remove"

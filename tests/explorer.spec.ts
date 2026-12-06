@@ -141,7 +141,8 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
               [".selected-name", 1], [".tone-list", 1], [".add-button", 1],
               [".playback-instrument button", 2], [".instrument-controls .position-control input", 1], [".help summary", 1],
               [".clear", document.querySelectorAll(".tray-item").length ? 1 : 0],
-              [".tray-item button", document.querySelectorAll(".tray-item").length * 2],
+              [".play-together", document.querySelectorAll(".tray-item").length ? 1 : 0],
+              [".tray-item button", document.querySelectorAll(".tray-item").length * 3],
             ] satisfies [string, number][]) {
               const elements = [...document.querySelectorAll(selector)];
               if (elements.length !== expected) issues.push(`${selector}: expected ${expected} elements, found ${elements.length}`);
@@ -162,7 +163,7 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
               if (box.x < -1 || box.y < -1 || box.x + box.width > innerWidth + 1 || box.y + box.height > innerHeight + 1)
                 issues.push(`${box.name} outside viewport: ${JSON.stringify(box)}`);
             }
-            for (const selector of [".help summary", ".add-button", ".playback-instrument button", ".clear", ".tray-item button"]) {
+            for (const selector of [".help summary", ".add-button", ".playback-instrument button", ".clear", ".play-together", ".tray-item button"]) {
               for (const element of document.querySelectorAll(selector)) {
                 const rect = element.getBoundingClientRect();
                 if (rect.width < 43.5 || rect.height < 43.5)
@@ -279,6 +280,62 @@ test("explore, collect, replay, remove and clear ephemeral chords", async ({
     ),
   ).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("selected tray chords play together with current voicing and clear with the tray", async ({ page }) => {
+  await installAudioProbe(page);
+  await openExplorer(page);
+  const playTogether = page.getByRole("button", { name: "Play 0 selected chords together" });
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "E minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Em to tray" }).click();
+  await expect(playTogether).toBeDisabled();
+  const selectC = page.getByRole("button", { name: "Add C 1 to layers" });
+  await selectC.click();
+  await expect(page.getByRole("button", { name: "Remove C 1 from layers" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Add Em 2 to layers" }).click();
+  const layered = page.getByRole("button", { name: "Play 2 selected chords together" });
+  await expect(layered).toBeEnabled();
+  const assertNotes = async (midis: number[]) => {
+    const expected = midis.map((midi) => 440 * 2 ** ((midi - 69) / 12));
+    await expect.poll(() => page.evaluate(({ count, expected }) => {
+      const actual = window.audioProbe.at(-1)?.frequency().slice(-count * 3).filter((_, index) => index % 3 === 0) ?? [];
+      return actual.length === expected.length && actual.every((frequency, index) => Math.abs(frequency - expected[index]) < 0.001);
+    }, { count: midis.length, expected })).toBe(true);
+  };
+  await layered.click();
+  await assertNotes([48, 52, 55, 59]);
+  await expect(layered).toBeEnabled();
+  await page.getByRole("button", { name: "Guitar", exact: true }).click();
+  await layered.click();
+  const { playbackNotes, focusStops } = await import("../src/voicings");
+  const guitarNotes = [...new Set([
+    ...playbackNotes({ root: 0, quality: "major" }, focusStops[0], "guitar"),
+    ...playbackNotes({ root: 4, quality: "minor" }, focusStops[0], "guitar"),
+  ])];
+  await assertNotes(guitarNotes);
+  await page.getByRole("slider", { name: "Instrument focus" }).focus();
+  await page.keyboard.press("End");
+  await layered.click();
+  await assertNotes([...new Set([
+    ...playbackNotes({ root: 0, quality: "major" }, focusStops[3], "guitar"),
+    ...playbackNotes({ root: 4, quality: "minor" }, focusStops[3], "guitar"),
+  ])]);
+  await page.getByRole("button", { name: "Play C from tray" }).click();
+  await expect(page.getByRole("button", { name: "Remove C 1 from layers" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Remove Em from tray" }).click();
+  await expect(page.getByRole("button", { name: "Play 1 selected chord together" })).toBeDisabled();
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  const duplicate = page.getByRole("button", { name: "Add C 2 to layers" });
+  await duplicate.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove C 2 from layers" })).toHaveAttribute("aria-pressed", "true");
+  await layered.click();
+  await assertNotes(playbackNotes({ root: 0, quality: "major" }, focusStops[3], "guitar"));
+  await page.getByRole("button", { name: "Clear tray" }).click();
+  await expect(page.getByRole("button", { name: /selected chords together/ })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".tray-item")).toHaveCount(0);
 });
 test("pointer drag into tray and reload clears temporary collection", async ({
   page,

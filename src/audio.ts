@@ -1,6 +1,6 @@
 let context: AudioContext | undefined;
 let voices: { oscillator: OscillatorNode; gain: GainNode }[] = [];
-export async function playNotes(notes: readonly number[]) {
+export async function playNotes(notes: readonly number[], gainScale = 1) {
   context ??= new AudioContext();
   await context.resume();
   const now = context.currentTime;
@@ -22,7 +22,7 @@ export async function playNotes(notes: readonly number[]) {
       oscillator.type = "sine";
       oscillator.frequency.value = fundamental * harmonic;
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(level, now + 0.012);
+      gain.gain.linearRampToValueAtTime(level * gainScale, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
       oscillator.connect(gain).connect(context.destination);
       oscillator.start(now);
