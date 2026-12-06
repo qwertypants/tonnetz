@@ -27,6 +27,9 @@ export const midiNotes = (c: Chord) => [
   55 + c.root,
 ];
 export const pitchClasses = (c: Chord) => midiNotes(c).map(mod);
+export const chordRoles = ["root", "third", "fifth"] as const;
+export const chordRole = (chord: Chord, pitch: number): (typeof chordRoles)[number] | undefined =>
+  chordRoles[pitchClasses(chord).indexOf(mod(pitch))];
 // Fifths run horizontally; major thirds run down and right.
 export const point = (col: number, row: number): Point => ({
   x: 30 + col * 110 + row * 55,

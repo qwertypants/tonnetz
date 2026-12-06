@@ -1,4 +1,4 @@
-import { type Chord } from "./music";
+import { chordRole, type Chord } from "./music";
 import { focusStops, guitarVoicing, pianoVoicing, type PlaybackInstrument } from "./voicings";
 
 export function TrayVoicing({ chord, position, instrument }: {
@@ -21,7 +21,7 @@ export function TrayVoicing({ chord, position, instrument }: {
           <line key={fret} x1={9 + fret * 94 / fretCount} x2={9 + fret * 94 / fretCount} y1="5" y2="42.5" />
         ))}
         {notes.map(({ string, fret, midi }) => (
-          <circle key={string} data-string={string + 1} data-fret={fret} data-note-midi={midi}
+          <circle key={string} data-string={string + 1} data-fret={fret} data-note-midi={midi} data-tone={chordRole(chord, midi)}
             cx={fret === firstFret && fret === 0 ? 9 : 9 + (fret - firstFret + 0.5) * 94 / fretCount}
             cy={5 + string * 7.5} r="3.5" />
         ))}
@@ -45,11 +45,13 @@ export function TrayVoicing({ chord, position, instrument }: {
       {white.map((midi, index) => (
         <rect key={midi} className={notes.includes(midi) ? "marked" : ""}
           data-note-midi={notes.includes(midi) ? midi : undefined}
+          data-tone={notes.includes(midi) ? chordRole(chord, midi) : undefined}
           x={index * 12 + 0.5} y="1" width="11" height="39" rx="1" />
       ))}
       {black.map((midi) => (
         <rect key={midi} className={`black-key ${notes.includes(midi) ? "marked" : ""}`}
           data-note-midi={notes.includes(midi) ? midi : undefined}
+          data-tone={notes.includes(midi) ? chordRole(chord, midi) : undefined}
           x={white.filter((key) => key < midi).length * 12 - 3.5} y="1" width="7" height="24" rx="1" />
       ))}
       <rect className="octave-badge" x="1" y="28" width="17" height="12" rx="1" />

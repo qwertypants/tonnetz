@@ -148,6 +148,13 @@ test("the built app is installable and plays both instruments on first use offli
   const response = await offline.goto(site.url);
   expect(response?.fromServiceWorker()).toBe(true);
   await expect(offline.locator(".tile")).toHaveCount(24);
+  const themes = offline.getByRole("button", { name: "Tonnetz themes" });
+  await themes.click();
+  await offline.getByRole("button", { name: "Forest" }).click();
+  expect((await offline.reload())?.fromServiceWorker()).toBe(true);
+  await themes.click();
+  await expect(offline.getByRole("button", { name: "Forest", pressed: true })).toBeVisible();
+  await themes.press("Escape");
   expect(await offline.evaluate(async () => {
     const fonts = await Promise.all([
       document.fonts.load('450 12px "Rethink Sans Variable"'),

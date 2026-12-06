@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "
 import {
   chordName,
   chordNoteName,
-  chordTone,
+  chordRole,
   guitarTuning,
   noteName,
   pitchClasses,
@@ -73,8 +73,8 @@ function Piano({ chord, octave, ...handlers }: { chord: Chord; octave: number | 
   const interaction = useDiagramInteraction(handlers);
   const base = octave === null ? 48 : (octave + 1) * 12;
   const voicing = octave === null ? null : pianoVoicing(chord, octave);
-  const highlighted = (pitch: number) =>
-    voicing ? voicing.includes(base + pitch) : chordTone(chord, pitch);
+  const toneAt = (pitch: number) =>
+    !voicing || voicing.includes(base + pitch) ? chordRole(chord, pitch) : undefined;
   // End at G so the highest possible fifth, F♯, has a full white key on either side.
   const keys = Array.from(
     { length: octave === null ? 48 : 20 },
@@ -97,55 +97,63 @@ function Piano({ chord, octave, ...handlers }: { chord: Chord; octave: number | 
       aria-description="Press Enter or Space to play the chord. Tab to a highlighted note to play it alone."
       {...interaction}
     >
-      {white.map((p, i) => (
-        <g
-          key={p}
-          data-note-midi={highlighted(p) ? base + p : undefined}
-          role={highlighted(p) ? "button" : undefined}
-          tabIndex={highlighted(p) ? 0 : undefined}
-          aria-label={highlighted(p) ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
-        >
-          <rect
-            data-midi={base + p}
-            className={`white-key ${highlighted(p) ? "lit" : ""}`}
-            x={i * 40 + 1}
-            y="1"
-            width="38"
-            height="194"
-            rx="5"
-          />
-          {highlighted(p) && (
-            <>
-              <circle cx={i * 40 + 20} cy="154" r="4" />
-              <text x={i * 40 + 20} y="184">
-                {p % 12 === 0
-                  ? noteWithOctave(chord, base + p)
-                  : chordNoteName(chord, p)}
-              </text>
-            </>
-          )}
-        </g>
-      ))}
-      {black.map((p) => {
-        const x = white.filter((w) => w < p).length * 40;
+      {white.map((p, i) => {
+        const tone = toneAt(p);
         return (
           <g
             key={p}
-            data-note-midi={highlighted(p) ? base + p : undefined}
-            role={highlighted(p) ? "button" : undefined}
-            tabIndex={highlighted(p) ? 0 : undefined}
-            aria-label={highlighted(p) ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
+            data-tone={tone}
+            data-note-midi={tone ? base + p : undefined}
+            role={tone ? "button" : undefined}
+            tabIndex={tone ? 0 : undefined}
+            aria-label={tone ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
+            aria-description={tone}
           >
             <rect
               data-midi={base + p}
-              className={`black-key ${highlighted(p) ? "lit" : ""}`}
+              className={`white-key ${tone ? "lit" : ""}`}
+              x={i * 40 + 1}
+              y="1"
+              width="38"
+              height="194"
+              rx="5"
+            />
+            {tone && (
+              <>
+                <circle cx={i * 40 + 20} cy="154" r="4" />
+                <text x={i * 40 + 20} y="184">
+                  {p % 12 === 0
+                    ? noteWithOctave(chord, base + p)
+                    : chordNoteName(chord, p)}
+                </text>
+              </>
+            )}
+          </g>
+        );
+      })}
+      {black.map((p) => {
+        const x = white.filter((w) => w < p).length * 40;
+        const tone = toneAt(p);
+        return (
+          <g
+            key={p}
+            data-tone={tone}
+            data-note-midi={tone ? base + p : undefined}
+            role={tone ? "button" : undefined}
+            tabIndex={tone ? 0 : undefined}
+            aria-label={tone ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
+            aria-description={tone}
+          >
+            <rect
+              data-midi={base + p}
+              className={`black-key ${tone ? "lit" : ""}`}
               x={x - 12}
               y="0"
               width="24"
               height="114"
               rx="4"
             />
-            {highlighted(p) && (
+            {tone && (
               <>
                 <circle cx={x} cy="70" r="4" />
                 <text
@@ -181,10 +189,6 @@ function Guitar({
     (min === 0 ? 47 : 67) + (fret - min) * 41;
   const boardStart = range && min === 0 ? 68 : 46;
   const boardEnd = fretCenter(max) + 29;
-  const highlighted = (string: number, fret: number) =>
-    voicing
-      ? voicing.some((p) => p.string === string && p.fret === fret)
-      : chordTone(chord, guitarTuning[string] + fret);
   const description = voicing
     ? `, ${voicing.map((p) => `string ${p.string + 1} fret ${p.fret}`).join(", ")}`
     : "";
@@ -244,7 +248,8 @@ function Guitar({
             strokeWidth={0.7 + string * 0.22}
           />
           {frets.map((fret) => {
-            if (!highlighted(string, fret)) return null;
+            const tone = chordRole(chord, midi + fret);
+            if (!tone || (voicing && !voicing.some((p) => p.string === string && p.fret === fret))) return null;
             const name = chordNoteName(chord, midi + fret);
             return (
               <g
@@ -252,14 +257,16 @@ function Guitar({
                 data-string={string + 1}
                 data-fret={fret}
                 data-note-midi={midi + fret}
+                data-tone={tone}
                 role="button"
                 tabIndex={0}
                 aria-label={`Play ${noteWithOctave(chord, midi + fret)} on guitar string ${string + 1}, fret ${fret}`}
+                aria-description={tone}
                 className={voicing ? "voicing-note" : ""}
               >
                 <circle
                   className={
-                    (midi + fret) % 12 === chord.root
+                    tone === "root"
                       ? "root-note"
                       : "chord-note"
                   }

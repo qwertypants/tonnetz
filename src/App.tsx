@@ -6,6 +6,8 @@ import {
   chordId,
   chordName,
   chordNoteName,
+  chordRole,
+  chordRoles,
   rootName,
   noteName,
   pitchClasses,
@@ -17,6 +19,7 @@ import {
 import { closeAudio, playNotes } from "./audio";
 import { Instruments } from "./Instruments";
 import { TrayVoicing } from "./TrayVoicing";
+import { ThemeSelector } from "./ThemeSelector";
 import { focusStops, guitarVoicing, noteWithOctave, playbackNotes, type PlaybackInstrument } from "./voicings";
 gsap.registerPlugin(useGSAP);
 type Saved = { id: number; chord: Chord };
@@ -43,6 +46,7 @@ export default function App() {
     trayRef = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<Chord>(initial),
     [tray, setTray] = useState<Saved[]>([]);
+  const selectedTile = tiles.find(({ chord }) => chordId(chord) === chordId(selected));
   const [drag, setDrag] = useState<Drag | null>(null),
     [error, setError] = useState(""),
     [announcement, setAnnouncement] = useState("");
@@ -401,10 +405,7 @@ export default function App() {
       onPointerUp={releaseControl}
       onPointerCancel={cancelControl}>
       <header className="enter">
-        <a className="brand" href="./" aria-label="Tonnetz home">
-          <span className="brand-mark">△</span> tonnetz
-          <span className="brand-dot">.</span>
-        </a>
+        <ThemeSelector />
         <details className="help">
           <summary>Help</summary>
           <p>
@@ -489,24 +490,30 @@ export default function App() {
                 </g>
               ))}
               <g className="lattice-notes">
-                {points.map((p, i) => (
-                  <g key={i} className="lattice-note" data-point-index={i}
-                    role="button" tabIndex={0}
-                    aria-label={`Play ${noteName(p.pitch)}${noteOctave} note`}
-                    onClick={(event) => { event.stopPropagation(); playLatticeNote(i); }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault(); event.stopPropagation(); playLatticeNote(i);
-                      }
-                    }}>
-                    <circle className="note-hit" cx={p.x} cy={p.y} r="18" />
-                    <circle className="note-wave" cx={p.x} cy={p.y} r="16" aria-hidden="true" />
-                    <circle className="note-disc" cx={p.x} cy={p.y} r="16" />
-                    <text x={p.x} y={p.y + 5}>
-                      {noteName(p.pitch)}
-                    </text>
-                  </g>
-                ))}
+                {points.map((p, i) => {
+                  const tone = selectedTile?.vertices.some(({ x, y }) => x === p.x && y === p.y)
+                    ? chordRole(selected, p.pitch)
+                    : undefined;
+                  return (
+                    <g key={i} className="lattice-note" data-point-index={i} data-tone={tone}
+                      role="button" tabIndex={0}
+                      aria-label={`Play ${noteName(p.pitch)}${noteOctave} note`}
+                      aria-description={tone ? `Selected chord ${tone}` : undefined}
+                      onClick={(event) => { event.stopPropagation(); playLatticeNote(i); }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault(); event.stopPropagation(); playLatticeNote(i);
+                        }
+                      }}>
+                      <circle className="note-hit" cx={p.x} cy={p.y} r="18" />
+                      <circle className="note-wave" cx={p.x} cy={p.y} r="16" aria-hidden="true" />
+                      <circle className="note-disc" cx={p.x} cy={p.y} r="16" />
+                      <text x={p.x} y={p.y + 5}>
+                        {noteName(p.pitch)}
+                      </text>
+                    </g>
+                  );
+                })}
               </g>
             </svg>
             <div className="layout-caption">
@@ -529,9 +536,9 @@ export default function App() {
               </div>
               <div className="tone-list">
                 {pitchClasses(selected).map((p, i) => (
-                  <span key={p}>
+                  <span key={p} data-tone={chordRoles[i]}>
                     <b>{chordNoteName(selected, p)}</b>
-                    <small>{["root", "third", "fifth"][i]}</small>
+                    <small>{chordRoles[i]}</small>
                   </span>
                 ))}
               </div>

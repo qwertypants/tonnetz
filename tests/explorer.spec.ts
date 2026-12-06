@@ -32,7 +32,7 @@ test("light and dark palettes keep text, controls, and selected notes high contr
     await page.getByRole("button", { name: "Add Am to tray" }).click();
     await page.getByRole("button", { name: "G♯ minor", exact: true }).click();
     await page.getByRole("button", { name: /^Add .+ to tray$/ }).click();
-    const pairs = await page.evaluate(() => {
+    const pairs = await page.evaluate((scheme) => {
       const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
       return [
         ["body", style("body").color, style("body").backgroundColor, 4.5],
@@ -46,13 +46,13 @@ test("light and dark palettes keep text, controls, and selected notes high contr
         ["disabled action", style(".play-together").color, style(".play-together").backgroundColor, 4.5],
         ["drag handle", style(".reorder-handle").color, style(".reorder-handle").backgroundColor, 4.5],
         ["tray border", style(".tray-item").borderTopColor, style(".tray").backgroundColor, 3],
-        ["piano note", style(".piano .white-key.lit").fill, style(".piano .white-key:not(.lit)").fill, 3],
+        ["piano note", scheme === "dark" ? style(".piano .white-key.lit").stroke : style(".piano .white-key.lit").fill, style(".piano .white-key:not(.lit)").fill, 3],
         ["piano note label", style(".piano text").fill, style(".piano .white-key.lit").fill, 4.5],
-        ["saved piano note", style(".tray-item.minor .tray-piano rect.marked").fill, style(".tray-item.minor .tray-piano rect:not(.marked):not(.black-key)").fill, 3],
+        ["saved piano note", scheme === "dark" ? style(".tray-item.minor .tray-piano rect.marked").stroke : style(".tray-item.minor .tray-piano rect.marked").fill, style(".tray-item.minor .tray-piano rect:not(.marked):not(.black-key)").fill, 3],
         ["saved black key ring", style(".tray-item.minor:last-child .tray-piano .black-key.marked").stroke, style(".tray-item.minor:last-child .tray-piano .black-key:not(.marked)").fill, 3],
         ["saved octave label", style(".tray-piano .octave-label").fill, style(".tray-piano .octave-badge").fill, 4.5],
       ] as [string, string, string, number][];
-    });
+    }, scheme);
     for (const [label, foreground, background, minimum] of pairs)
       expect(contrastRatio(foreground, background), `${scheme} ${label}`).toBeGreaterThanOrEqual(minimum);
     await page.locator(".tile.selected").focus();
@@ -83,6 +83,8 @@ test("light and dark palettes keep text, controls, and selected notes high contr
 test("forced colors preserve selected chord and note markings", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   await openExplorer(page);
+  await page.getByRole("button", { name: "Tonnetz themes" }).click();
+  await page.getByRole("button", { name: "Ocean" }).click();
   await page.getByRole("button", { name: "A minor", exact: true }).click();
   await page.getByRole("button", { name: "Add Am to tray" }).click();
   const colors = await page.evaluate(() => {
@@ -92,12 +94,16 @@ test("forced colors preserve selected chord and note markings", async ({ page })
       unselected: style(".tile:not(.selected) polygon").fill,
       cardNote: style(".tray-item .tray-piano rect.marked").fill,
       cardKey: style(".tray-item .tray-piano rect:not(.marked):not(.black-key)").fill,
+      latticeNote: style(".lattice-note[data-tone] .note-disc").fill,
+      otherLatticeNote: style(".lattice-note:not([data-tone]) .note-disc").fill,
       label: style(".tile.selected text").fill,
     };
   });
   expect(colors.selected).not.toBe(colors.unselected);
   expect(colors.cardNote).toBe(colors.selected);
   expect(colors.cardNote).not.toBe(colors.cardKey);
+  expect(colors.latticeNote).toBe(colors.selected);
+  expect(colors.latticeNote).not.toBe(colors.otherLatticeNote);
   expect(colors.label).not.toBe(colors.selected);
   const forcedBackground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", forcedBackground);
@@ -105,6 +111,101 @@ test("forced colors preserve selected chord and note markings", async ({ page })
   await expect(page.locator(".tray-guitar circle[data-note-midi]")).toHaveCount(3);
   const guitarFill = await page.locator(".tray-guitar circle").first().evaluate((element) => getComputedStyle(element).fill);
   expect(guitarFill).toBe(colors.selected);
+});
+
+test("the title opens five triad palettes and remembers the choice without playing audio", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 320, height: 658 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await installAudioProbe(page);
+  await openExplorer(page);
+  const title = page.getByRole("button", { name: "Tonnetz themes" });
+  const panel = page.getByRole("group", { name: "Color theme" });
+  await expect(title).toHaveAttribute("aria-expanded", "false");
+  if (isMobile) await title.tap();
+  else await title.press("Enter");
+  await expect(panel.getByRole("button")).toHaveCount(5);
+  const bounds = await panel.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  await expect(panel.getByRole("button", { name: "Ember", pressed: true })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Ember" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(title).toBeFocused();
+  await title.click();
+  await page.locator("main").click({ position: { x: 1, y: 1 } });
+  await expect(panel).toBeHidden();
+
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "A minor", exact: true }).press("Enter");
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  await slider.press("ArrowRight");
+  const selectedPosition = await slider.inputValue();
+  const audioCount = await page.evaluate(() => window.audioProbe.length);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const name of ["Ember", "Ocean", "Forest", "Orchid", "Dusk"]) {
+      await title.click();
+      const option = panel.getByRole("button", { name });
+      const swatches = await option.locator(".theme-swatches span").evaluateAll((elements) =>
+        elements.map((el) => getComputedStyle(el).backgroundColor));
+      expect(new Set(swatches).size).toBe(3);
+      if (isMobile) await option.tap();
+      else await option.press("Space");
+      await expect(panel).toBeHidden();
+      await expect(title).toBeFocused();
+      await expect(page.locator(".brand-mark")).toHaveCSS("color", swatches[0]);
+      const roles = ["root", "third", "fifth"];
+      const assignments = await page.evaluate(() => {
+        const selected = document.querySelector(".tile.selected polygon")!;
+        const groups = Array.from(document.querySelectorAll("[data-tone]")).map((element) => {
+          const marker = element.querySelector("b, .note-disc, .lit, .root-note, .chord-note") ?? element;
+          const label = element.querySelector("text");
+          const color = getComputedStyle(marker)[marker instanceof SVGElement ? "fill" : "color"];
+          return { role: element.getAttribute("data-tone"), color, label: label ? getComputedStyle(label).fill : null };
+        });
+        return { triangle: getComputedStyle(selected).fill, groups };
+      });
+      expect(assignments.triangle).toBe(swatches[1]);
+      for (const { role, color, label } of assignments.groups) {
+        expect(color).toBe(swatches[roles.indexOf(role!)]);
+        if (label) expect(contrastRatio(label, color)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+  await expect(page.locator(".lattice-note[data-tone]")).toHaveCount(3);
+  await expect(page.locator('.lattice-note[data-tone="root"]')).toHaveAccessibleName("Play A3 note");
+  await expect(page.locator('.piano [data-tone="third"]')).toHaveAttribute("data-note-midi", "60");
+  await expect(page.locator('.tray-piano [data-tone="third"]')).toHaveAttribute("data-note-midi", "52");
+  await expect(slider).toHaveValue(selectedPosition);
+  expect(await page.evaluate(() => window.audioProbe.length)).toBe(audioCount);
+  await page.getByRole("button", { name: "Guitar", exact: true }).click();
+  await expect(page.locator('.tray-guitar [data-tone="fifth"]')).toHaveCSS("fill", "rgb(135, 214, 204)");
+  await page.reload();
+  await title.click();
+  await expect(panel.getByRole("button", { name: "Dusk", pressed: true })).toBeVisible();
+});
+
+test("invalid or unavailable theme storage falls back to Ember", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.hash === "#blocked-storage") {
+      Object.defineProperty(window, "localStorage", { get() { throw new Error("Storage blocked"); } });
+    } else {
+      window.localStorage.setItem("tonnetz.theme", "unknown");
+    }
+  });
+  await openExplorer(page);
+  const title = page.getByRole("button", { name: "Tonnetz themes" });
+  await title.click();
+  await expect(page.getByRole("button", { name: "Ember", pressed: true })).toBeVisible();
+  await page.evaluate(() => { location.hash = "blocked-storage"; });
+  await page.reload();
+  await title.click();
+  await expect(page.getByRole("button", { name: "Ember", pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ocean" }).click();
+  await title.click();
+  await expect(page.getByRole("button", { name: "Ocean", pressed: true })).toBeVisible();
 });
 
 test("Duo portrait uses the safe width and keeps the explorer in view", async ({ page }) => {
@@ -363,7 +464,7 @@ test("explore, collect, replay, remove and clear ephemeral chords", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await openExplorer(page);
-  await expect(page.getByRole("link", { name: "Tonnetz home" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tonnetz themes" })).toBeVisible();
   await page.getByRole("button", { name: "A minor", exact: true }).click();
   await expect(
     page.getByRole("group", { name: /Am notes on piano/ }),
