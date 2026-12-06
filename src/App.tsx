@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Plus, X, Volume2, ArrowDown, AudioLines, Trash2, Piano, Guitar, Check, Play } from "lucide-react";
+import { Plus, X, Volume2, ArrowDown, Trash2, Piano, Guitar, Check, Play, GripVertical } from "lucide-react";
 import {
   chordId,
   chordName,
@@ -16,10 +16,12 @@ import {
 } from "./music";
 import { closeAudio, playNotes } from "./audio";
 import { Instruments } from "./Instruments";
-import { focusStops, playbackNotes, type PlaybackInstrument } from "./voicings";
+import { TrayVoicing } from "./TrayVoicing";
+import { focusStops, guitarVoicing, noteWithOctave, playbackNotes, type PlaybackInstrument } from "./voicings";
 gsap.registerPlugin(useGSAP);
 type Saved = { id: number; chord: Chord };
 type Drag = { chord: Chord; x: number; y: number; over: boolean };
+type Reorder = { id: number; from: number; to: number; moved: boolean; y: number; left: number; width: number };
 const initial: Chord = { root: 0, quality: "major" };
 export default function App() {
   const root = useRef<HTMLDivElement>(null),
@@ -32,6 +34,10 @@ export default function App() {
   const [position, setPosition] = useState(0);
   const [instrument, setInstrument] = useState<PlaybackInstrument>("piano");
   const [layerIds, setLayerIds] = useState<Set<number>>(() => new Set());
+  const [reorder, setReorder] = useState<Reorder | null>(null);
+  const reorderRef = useRef<Reorder | null>(null);
+  const reorderStart = useRef(0);
+  const reorderFrame = useRef<number | null>(null);
   const nextId = useRef(0),
     gesture = useRef<{
       chord: Chord;
@@ -163,12 +169,14 @@ export default function App() {
     const id = nextId.current++;
     setTray((items) => [...items, { id, chord }]);
     setAnnouncement(`${chordName(chord)} added to tray`);
-    if (motion())
+    if (motion() && trayRef.current) {
+      const styles = getComputedStyle(trayRef.current);
       gsap.fromTo(
         trayRef.current,
-        { borderColor: "#c4df9b" },
-        { borderColor: "#353e42", duration: 0.7, overwrite: "auto" },
+        { borderColor: styles.getPropertyValue("--focus").trim() },
+        { borderColor: styles.getPropertyValue("--border").trim(), duration: 0.7, overwrite: "auto", clearProps: "borderColor" },
       );
+    }
   });
   useGSAP(
     () => {
@@ -182,7 +190,7 @@ export default function App() {
           clearProps: "all",
         });
     },
-    { scope: root, dependencies: [tray.at(-1)?.id] },
+    { scope: root, dependencies: [nextId.current] },
   );
   useGSAP(
     () => {
@@ -211,6 +219,79 @@ export default function App() {
       });
     else done();
   });
+  const moveSaved = (id: number, to: number) => {
+    const from = tray.findIndex((item) => item.id === id);
+    if (from < 0 || to < 0 || to >= tray.length || from === to) return;
+    setTray((items) => {
+      const next = [...items];
+      const current = next.findIndex((item) => item.id === id);
+      if (current < 0) return items;
+      next.splice(to, 0, next.splice(current, 1)[0]);
+      return next;
+    });
+    setAnnouncement(`${chordName(tray[from].chord)} moved to position ${to + 1}`);
+  };
+  const startReorder = (event: PointerEvent<HTMLButtonElement>, id: number, index: number) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const card = event.currentTarget.closest("li")?.getBoundingClientRect();
+    if (!card) return;
+    reorderStart.current = event.clientY;
+    reorderRef.current = { id, from: index, to: index, moved: false, y: event.clientY, left: card.left, width: card.width };
+  };
+  const stopReorderScroll = () => {
+    if (reorderFrame.current !== null) cancelAnimationFrame(reorderFrame.current);
+    reorderFrame.current = null;
+  };
+  const updateDropTarget = (list: HTMLOListElement, y: number) => {
+    const current = reorderRef.current;
+    if (!current) return;
+    const cards = [...list.children] as HTMLElement[];
+    const insertion = cards.findIndex((card) => y < card.getBoundingClientRect().top + card.getBoundingClientRect().height / 2);
+    const to = Math.max(0, Math.min(cards.length - 1, (insertion < 0 ? cards.length : insertion) - (current.from < (insertion < 0 ? cards.length : insertion) ? 1 : 0)));
+    reorderRef.current = { ...current, to, y, moved: true };
+    setReorder(reorderRef.current);
+  };
+  const scrollReorder = (list: HTMLOListElement, y: number) => {
+    const scroll = list.parentElement ?? list;
+    const bounds = scroll.getBoundingClientRect();
+    const direction = y < bounds.top + 28 ? -1 : y > bounds.bottom - 28 ? 1 : 0;
+    if (!direction || !reorderRef.current) return;
+    const before = scroll.scrollTop;
+    scroll.scrollTop += direction * 8;
+    if (scroll.scrollTop === before) return;
+    updateDropTarget(list, y);
+    reorderFrame.current = requestAnimationFrame(() => scrollReorder(list, y));
+  };
+  const updateReorder = (event: PointerEvent<HTMLButtonElement>) => {
+    const current = reorderRef.current;
+    if (!current || (!current.moved && Math.abs(event.clientY - reorderStart.current) <= 6)) return;
+    const list = event.currentTarget.closest("ol");
+    if (!list) return;
+    updateDropTarget(list, event.clientY);
+    stopReorderScroll();
+    reorderFrame.current = requestAnimationFrame(() => scrollReorder(list, event.clientY));
+  };
+  const finishReorder = () => {
+    stopReorderScroll();
+    const current = reorderRef.current;
+    if (current?.moved) moveSaved(current.id, current.to);
+    reorderRef.current = null;
+    setReorder(null);
+  };
+  const keyReorder = (event: KeyboardEvent<HTMLButtonElement>, id: number, index: number) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    moveSaved(id, index + (event.key === "ArrowDown" ? 1 : -1));
+  };
+  const cardVoicing = (chord: Chord) => {
+    const focus = focusStops[position];
+    if (instrument === "piano")
+      return playbackNotes(chord, focus, instrument).map((midi) => noteWithOctave(chord, midi)).join(", ");
+    const range = focus.kind === "position" ? focus.range : { min: 0, max: 4 };
+    return guitarVoicing(chord, range).map(({ string, fret }) => `string ${string + 1} fret ${fret}`).join(", ");
+  };
+  const draggedSaved = reorder && tray.find((item) => item.id === reorder.id);
   function pointerDown(event: PointerEvent<SVGGElement>, chord: Chord) {
     if (event.button !== 0) return;
     if (nearestNote(event.currentTarget.ownerSVGElement!, event.clientX, event.clientY) !== null) return;
@@ -486,15 +567,8 @@ export default function App() {
         className={`tray enter ${drag ? "dragging" : ""} ${drag?.over ? "over" : ""}`}
         aria-label="Temporary progression tray"
       >
-        <div className="tray-heading">
-          <h2>
-            <AudioLines size={16} /> Your little progression{" "}
-            <span>
-              {tray.length ? String(tray.length).padStart(2, "0") : ""}
-            </span>
-          </h2>
-          {tray.length > 0 ? (
-            <div className="tray-actions">
+        {tray.length > 0 && (
+          <div className="tray-actions">
               <button className="play-together" type="button" disabled={layerIds.size < 2}
                 onClick={playLayers} aria-label={`Play ${layerIds.size} selected ${layerIds.size === 1 ? "chord" : "chords"} together`}>
                 <Play size={13} aria-hidden="true" /> Play together
@@ -510,11 +584,8 @@ export default function App() {
               >
                 <Trash2 size={13} /> Clear
               </button>
-            </div>
-          ) : (
-            <span className="temporary">JUST FOR NOW</span>
-          )}
-        </div>
+          </div>
+        )}
         <div className="tray-content">
           {tray.length === 0 ? (
             <div className="tray-empty">
@@ -529,14 +600,15 @@ export default function App() {
           ) : (
             <ol>
               {tray.map((item, i) => (
-                <li key={item.id} className={`tray-item ${item.chord.quality}`}>
+                <li key={item.id} className={`tray-item ${item.chord.quality}${reorder?.id === item.id ? " reordering" : ""}${reorder?.to === i && reorder.from !== i ? ` reorder-${reorder.from < i ? "after" : "before"}` : ""}`}>
                   <button
                     onClick={() => play(item.chord)}
                     aria-label={`Play ${chordName(item.chord)} from tray`}
+                    aria-description={`${instrument}, ${focusStops[position].label} position: ${cardVoicing(item.chord)}`}
                   >
                     <small>{String(i + 1).padStart(2, "0")}</small>
                     <b>{chordName(item.chord)}</b>
-                    <span>{item.chord.quality}</span>
+                    <TrayVoicing chord={item.chord} position={position} instrument={instrument} />
                   </button>
                   <button className="layer-toggle" type="button"
                     aria-label={`${layerIds.has(item.id) ? "Remove" : "Add"} ${chordName(item.chord)} ${String(i + 1)} ${layerIds.has(item.id) ? "from" : "to"} layers`}
@@ -553,6 +625,16 @@ export default function App() {
                   >
                     <X size={12} />
                   </button>
+                  <button className="reorder-handle" type="button"
+                    aria-label={`Move ${chordName(item.chord)} ${i + 1}`}
+                    aria-description="Drag to reorder, or press Up or Down arrow"
+                    onPointerDown={(event) => startReorder(event, item.id, i)}
+                    onPointerMove={updateReorder}
+                    onPointerUp={finishReorder}
+                    onPointerCancel={() => { stopReorderScroll(); reorderRef.current = null; setReorder(null); }}
+                    onKeyDown={(event) => keyReorder(event, item.id, i)}>
+                    <GripVertical size={16} aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ol>
@@ -567,6 +649,14 @@ export default function App() {
           <span>NOTHING SAVED FOREVER.</span>
         </div>
       </section>
+      {reorder?.moved && draggedSaved && (
+        <div className={`reorder-preview ${draggedSaved.chord.quality}`} aria-hidden="true"
+          style={{ left: reorder.left, top: reorder.y - 24, width: reorder.width }}>
+          <b>{chordName(draggedSaved.chord)}</b>
+          <TrayVoicing chord={draggedSaved.chord} position={position} instrument={instrument} />
+          <GripVertical size={18} />
+        </div>
+      )}
       {drag && (
         <div
           className={`drag-ghost ${drag.chord.quality}`}

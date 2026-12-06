@@ -7,12 +7,16 @@ import "@fontsource-variable/rethink-sans/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./animaxxing.css";
 const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const forcedScheme = window.matchMedia("(forced-colors: active)");
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 const syncChrome = () => {
-  if (themeMeta) themeMeta.content = darkScheme.matches ? "#0a0a0a" : "#ffffff";
+  if (themeMeta) themeMeta.content = forcedScheme.matches
+    ? getComputedStyle(document.documentElement).backgroundColor
+    : darkScheme.matches ? "#090706" : "#fff7ef";
 };
 syncChrome();
 darkScheme.addEventListener("change", syncChrome);
+forcedScheme.addEventListener("change", syncChrome);
 const root = document.getElementById("root");
 if (root)
   ReactDOM.createRoot(root).render(

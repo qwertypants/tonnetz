@@ -1,15 +1,22 @@
 :root {
   color-scheme: light;
-  --canvas: #fff;
-  --foreground: #171717;
-  --muted: #525252;
-  --border: #d4d4d4;
-  --surface: #fafafa;
-  --surface-hover: #f0f0f0;
-  --focus: #171717;
-  --ink-on-inverse: #fff;
-  --lime: var(--foreground);
-  --accent: var(--foreground);
+  --canvas: #fff7ef;
+  --foreground: #19110f;
+  --muted: #633b33;
+  --border: #8a554b;
+  --surface: #fff1e4;
+  --surface-hover: #ffe1cb;
+  --focus: #b22a1b;
+  --major: #b22a1b;
+  --minor: #a94500;
+  --key-major: #b22a1b;
+  --key-minor: #a94500;
+  --key-active: var(--key-major);
+  --piano-white: #fff7ef;
+  --piano-black: #19110f;
+  --ink-on-inverse: #fff7ef;
+  --lime: var(--major);
+  --accent: var(--major);
   --line: var(--border);
   --strong-line: var(--muted);
   font-family: "Rethink Sans Variable", sans-serif;
@@ -20,31 +27,33 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --canvas: #0a0a0a;
-    --foreground: #ededed;
-    --muted: #a3a3a3;
-    --border: #404040;
-    --surface: #171717;
-    --surface-hover: #262626;
-    --focus: #ededed;
-    --ink-on-inverse: #0a0a0a;
+    --canvas: #090706;
+    --foreground: #fff0e5;
+    --muted: #cfa99c;
+    --border: #b47b68;
+    --surface: #1b100e;
+    --surface-hover: #30201b;
+    --focus: #ffaf56;
+    --major: #ff7859;
+    --minor: #ffaf56;
+    --ink-on-inverse: #090706;
   }
 }
 
 body, header, .app { background: var(--canvas); color: var(--foreground); }
-::selection { background: var(--foreground); color: var(--ink-on-inverse); }
+::selection { background: var(--major); color: var(--ink-on-inverse); }
 button:focus-visible, a:focus-visible, .tile:focus-visible,
 .lattice-note:focus-visible, summary:focus-visible,
 input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-.app.minor { --accent: var(--foreground); }
+.app.minor { --accent: var(--minor); --key-active: var(--key-minor); }
 .brand, h1, .selected-name h2, .tile text, .tray-item b {
   font-family: "Rethink Sans Variable", sans-serif;
   font-weight: 800;
 }
 .brand { letter-spacing: -.04em; }
 .brand-mark, .brand-dot, header > svg, h1 > span,
-.eyebrow, .tray-heading h2 > svg, .drop-icon { color: var(--foreground); }
+.eyebrow, .drop-icon { color: var(--major); }
 h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
 .intro p, .layout-caption, .focus-caption { color: var(--muted); font-size: max(13px, .85rem); }
 
@@ -60,51 +69,82 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
   color: var(--muted);
 }
 .section-label, .legend { font-size: 11px; }
-.eyebrow > span, .major-dot, .minor-dot { background: var(--foreground); }
-.minor-dot { opacity: .45; }
+.eyebrow > span, .major-dot { background: var(--major); }
+.minor-dot { background: var(--minor); opacity: 1; }
 .explorer, .tray { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: none; backdrop-filter: none; }
 .tonnetz { color: var(--foreground); }
-.tile polygon, .tile.minor polygon { fill: var(--surface); stroke: var(--muted); stroke-width: 1; filter: none; }
+.tile polygon, .tile.minor polygon { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; filter: none; }
 .tile.minor polygon { fill: var(--surface-hover); }
 .tile text, .tile.minor text { fill: var(--foreground); font-size: 18px; }
-.tile.selected polygon, .tile.minor.selected polygon {
-  fill: var(--foreground); stroke: var(--foreground); stroke-width: 2; filter: none;
-}
+.tile.selected polygon { fill: var(--major); stroke: var(--major); stroke-width: 2.5; filter: none; }
+.tile.minor.selected polygon { fill: var(--minor); stroke: var(--minor); stroke-width: 2.5; }
 .tile.selected text, .tile.minor.selected text { fill: var(--ink-on-inverse); }
 .tile .chord-wave { fill: none; stroke: var(--foreground); stroke-width: 2; opacity: 0; pointer-events: none; }
 .tile:focus-visible polygon, .tile.selected:focus-visible polygon {
   stroke: var(--focus); stroke-width: 3; stroke-dasharray: 5 3;
 }
+.tile.selected:focus-visible polygon { stroke: var(--ink-on-inverse); }
 .lattice-notes { pointer-events: auto; }
 .lattice-note { cursor: pointer; }
 .lattice-note .note-hit { fill: transparent; stroke: none; }
 .lattice-note .note-wave { fill: none; stroke: var(--foreground); stroke-width: 2; opacity: 0; pointer-events: none; }
-.lattice-note .note-disc { fill: var(--canvas); stroke: var(--foreground); stroke-width: 1.5; }
+.lattice-note .note-disc { fill: var(--canvas); stroke: var(--border); stroke-width: 2; }
 .lattice-note text { fill: var(--foreground); font-family: "Rethink Sans Variable", sans-serif; font-size: 18px; font-weight: 800; text-anchor: middle; pointer-events: none; }
 .lattice-note:focus-visible { outline: none; }
 .lattice-note:focus-visible .note-disc { stroke-width: 3; stroke-dasharray: 2 2; }
 .lattice-note:hover .note-disc { fill: var(--surface-hover); }
 
-.selected-name h2 { color: var(--foreground); }
+.selected-name h2 { color: var(--accent); }
 .selected-name > span, .tone-list b { color: var(--foreground); }
 .tone-list b { font-weight: 700; }
 .add-button, .playback-instrument button, .clear, .tray-item,
-.tray-item.minor { border: 2px solid var(--foreground); border-radius: 3px; background: var(--canvas); color: var(--foreground); box-shadow: none; }
+.tray-item.minor { border: 2px solid var(--border); border-radius: 3px; background: var(--canvas); color: var(--foreground); box-shadow: none; }
 .add-button { font-weight: 800; text-transform: uppercase; font-size: 12px; }
 .add-button:active, .playback-instrument button[aria-pressed="true"] {
-  background: var(--foreground); color: var(--ink-on-inverse); border-color: var(--foreground); box-shadow: none;
+  background: var(--accent); color: var(--ink-on-inverse); border-color: var(--accent); box-shadow: none;
 }
-.tray-heading h2 { color: var(--foreground); font-weight: 800; font-size: 14px; }
-.tray-item b, .tray-item.minor b { color: var(--foreground); font-weight: 800; }
+.tray-item { --card-accent: var(--major); }
+.tray-item.minor { --card-accent: var(--minor); }
+.tray-item b, .tray-item.minor b { color: var(--card-accent); font-weight: 800; }
+.tray-item .layer-toggle, .tray-item .remove { color: var(--foreground); border-color: var(--border); }
+.tray-item .layer-toggle[aria-pressed="true"] { background: var(--card-accent); color: var(--ink-on-inverse); }
+.tray-item .reorder-handle { color: var(--foreground); background: var(--surface-hover); }
+.tray-item.reordering { background: var(--surface-hover); opacity: .55; border-style: dashed; }
+.tray-item.reorder-before { box-shadow: 0 -4px 0 var(--focus); }
+.tray-item.reorder-after { box-shadow: 0 4px 0 var(--focus); }
+.reorder-preview, .reorder-preview.minor {
+  background: var(--canvas);
+  color: var(--foreground);
+  border: 2px solid var(--focus);
+  border-radius: 3px;
+  box-shadow: 5px 6px 0 var(--muted);
+}
+.reorder-preview b { color: var(--card-accent); }
+.reorder-preview.minor { --card-accent: var(--minor); }
+.reorder-preview:not(.minor) { --card-accent: var(--major); }
+.tray-piano rect { fill: var(--piano-white); stroke: var(--piano-black); stroke-width: .8; }
+.tray-piano rect.marked { fill: #b22a1b; stroke: var(--piano-black); stroke-width: 1.5; }
+.tray-item.minor .tray-piano rect.marked, .reorder-preview.minor .tray-piano rect.marked { fill: #a94500; }
+.tray-piano rect.black-key { fill: var(--piano-black); stroke: var(--piano-white); stroke-width: .6; }
+.tray-piano rect.black-key.marked { fill: #b22a1b; stroke: var(--piano-white); stroke-width: 2; }
+.tray-item.minor .tray-piano rect.black-key.marked, .reorder-preview.minor .tray-piano rect.black-key.marked { fill: #a94500; }
+.tray-piano .octave-badge { fill: var(--piano-black); stroke: var(--piano-white); stroke-width: .7; }
+.tray-piano .octave-label { fill: var(--piano-white); }
+.tray-guitar line { stroke: var(--border); stroke-width: 1.3; }
+.tray-guitar circle { fill: var(--card-accent); stroke: var(--canvas); stroke-width: 1.2; r: 4.5; }
+.tray-guitar text { fill: var(--muted); font-size: 8px; font-weight: 700; }
+.play-together { background: var(--accent); border: 2px solid var(--accent); color: var(--ink-on-inverse); font-weight: 800; }
+.play-together:disabled { background: var(--surface-hover); border-color: var(--border); color: var(--muted); opacity: 1; }
 .tray-empty { border: 1px dashed var(--muted); border-radius: 2px; }
 .tray-empty p, .tray-empty p > span { color: var(--foreground); font-size: 13px; }
 .tray.over { background: var(--surface-hover); outline: 2px solid var(--focus); }
 .tray.dragging { box-shadow: none; }
-.drag-ghost, .drag-ghost.minor { background: var(--foreground); color: var(--ink-on-inverse); box-shadow: none; border-radius: 3px; }
+.drag-ghost { background: var(--major); color: var(--ink-on-inverse); box-shadow: none; border-radius: 3px; }
+.drag-ghost.minor { background: var(--minor); }
 .audio-error { color: var(--foreground); font-size: 14px; }
 .help summary { color: var(--foreground); font-size: 13px; font-weight: 700; }
 .help p { color: var(--foreground); background: var(--surface); border-color: var(--border); border-radius: 3px; box-shadow: none; font-size: 15px; }
-.position-control { --position-track: var(--muted); }
+.position-control { --position-track: var(--border); }
 .position-caption { width: 67px; }
 .position-caption, .position-caption output, .playback-instrument > span {
   color: var(--foreground); font-family: "JetBrains Mono Variable", monospace; font-size: 11px;
@@ -113,18 +153,18 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
 .position-control input::-moz-range-thumb { border-color: var(--canvas); }
 .piano .lit, .guitar .voicing-note { filter: none; }
 
-.piano .white-key { fill: var(--canvas); stroke: var(--muted); }
-.piano .white-key.lit { fill: var(--foreground); }
-.piano .black-key { fill: var(--muted); stroke: var(--foreground); }
-.piano .black-key.lit { fill: var(--foreground); stroke: var(--canvas); }
-.piano text, .piano .black-label { fill: var(--ink-on-inverse); font-family: "Rethink Sans Variable", sans-serif; font-weight: 800; }
-.piano circle { fill: var(--ink-on-inverse); }
+.piano .white-key { fill: var(--piano-white); stroke: var(--piano-black); }
+.piano .white-key.lit { fill: var(--key-active); }
+.piano .black-key { fill: var(--piano-black); stroke: var(--piano-white); }
+.piano .black-key.lit { fill: var(--key-active); stroke: var(--piano-white); stroke-width: 2.5; }
+.piano text, .piano .black-label { fill: var(--piano-white); font-family: "Rethink Sans Variable", sans-serif; font-weight: 800; }
+.piano circle { fill: var(--piano-white); }
 .guitar text, .guitar .fret-note { fill: var(--foreground); font-family: "Rethink Sans Variable", sans-serif; font-weight: 700; }
 .guitar > rect { fill: var(--surface-hover); }
-.guitar .fret, .guitar .nut, .string { stroke: var(--muted); }
+.guitar .fret, .guitar .nut, .string { stroke: var(--border); }
 .guitar .fret-marker { fill: var(--muted); }
-.guitar .root-note, .guitar .voicing-note .chord-note { fill: var(--foreground); stroke: var(--foreground); }
-.guitar .chord-note { fill: var(--surface); stroke: var(--foreground); }
+.guitar .root-note, .guitar .voicing-note .chord-note { fill: var(--accent); stroke: var(--foreground); stroke-width: 2; }
+.guitar .chord-note { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 .guitar .root-note + .fret-note, .guitar .voicing-note .fret-note { fill: var(--ink-on-inverse); }
 
 @media (hover: hover) {
@@ -142,4 +182,46 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
   .tray-heading h2 { font-size: 13px; }
   .tray-empty p { font-size: 13px; }
   footer { font-size: 11px; }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --canvas: Canvas;
+    --foreground: CanvasText;
+    --muted: CanvasText;
+    --border: CanvasText;
+    --surface: Canvas;
+    --surface-hover: Canvas;
+    --focus: Highlight;
+    --major: Highlight;
+    --minor: Highlight;
+    --key-major: Highlight;
+    --key-minor: Highlight;
+    --piano-white: Canvas;
+    --piano-black: CanvasText;
+    --ink-on-inverse: HighlightText;
+  }
+  .tile.selected polygon, .tile.minor.selected polygon,
+  .piano .white-key.lit, .piano .black-key.lit,
+  .guitar .root-note, .guitar .voicing-note .chord-note {
+    fill: Highlight;
+    stroke: CanvasText;
+  }
+  .tile.selected text, .tile.minor.selected text,
+  .piano text, .piano .black-label,
+  .guitar .root-note + .fret-note, .guitar .voicing-note .fret-note { fill: HighlightText; }
+  .tile.selected:focus-visible polygon { stroke: HighlightText; }
+  .tray-piano rect.marked, .tray-item.minor .tray-piano rect.marked,
+  .reorder-preview.minor .tray-piano rect.marked { fill: Highlight; stroke: CanvasText; }
+  .tray-piano rect.black-key.marked, .tray-item.minor .tray-piano rect.black-key.marked,
+  .reorder-preview.minor .tray-piano rect.black-key.marked { fill: Highlight; stroke: Canvas; }
+  .tray-piano .octave-badge { fill: CanvasText; stroke: Canvas; }
+  .tray-piano .octave-label { fill: Canvas; }
+  .tray-guitar circle { fill: Highlight; stroke: Canvas; }
+  .play-together, .playback-instrument button[aria-pressed="true"],
+  .tray-item .layer-toggle[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
 }

@@ -8,6 +8,105 @@ async function openExplorer(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+function contrastRatio(a: string, b: string) {
+  const luminance = (color: string) => {
+    const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    if (!channels || channels.length !== 3) throw new Error(`Cannot measure color ${color}`);
+    const [r, g, blue] = channels.map((value) => {
+      const linear = value / 255;
+      return linear <= 0.04045 ? linear / 12.92 : ((linear + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  };
+  const first = luminance(a), second = luminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+test("light and dark palettes keep text, controls, and selected notes high contrast", async ({ page }) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await openExplorer(page);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", scheme === "dark" ? "#090706" : "#fff7ef");
+    await page.getByRole("button", { name: "Add C to tray" }).click();
+    await page.getByRole("button", { name: "A minor", exact: true }).click();
+    await page.getByRole("button", { name: "Add Am to tray" }).click();
+    await page.getByRole("button", { name: "G♯ minor", exact: true }).click();
+    await page.getByRole("button", { name: /^Add .+ to tray$/ }).click();
+    const pairs = await page.evaluate(() => {
+      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+      return [
+        ["body", style("body").color, style("body").backgroundColor, 4.5],
+        ["section label", style(".section-label").color, style(".explorer").backgroundColor, 4.5],
+        ["chord heading", style(".selected-name h2").color, style("body").backgroundColor, 4.5],
+        ["selected tile text", style(".tile.selected text").fill, style(".tile.selected polygon").fill, 4.5],
+        ["unselected tile text", style(".tile:not(.selected) text").fill, style(".tile:not(.selected) polygon").fill, 4.5],
+        ["lattice note", style(".lattice-note text").fill, style(".lattice-note .note-disc").fill, 4.5],
+        ["major card", style(".tray-item.major b").color, style(".tray-item.major").backgroundColor, 4.5],
+        ["minor card", style(".tray-item.minor b").color, style(".tray-item.minor").backgroundColor, 4.5],
+        ["disabled action", style(".play-together").color, style(".play-together").backgroundColor, 4.5],
+        ["drag handle", style(".reorder-handle").color, style(".reorder-handle").backgroundColor, 4.5],
+        ["tray border", style(".tray-item").borderTopColor, style(".tray").backgroundColor, 3],
+        ["piano note", style(".piano .white-key.lit").fill, style(".piano .white-key:not(.lit)").fill, 3],
+        ["piano note label", style(".piano text").fill, style(".piano .white-key.lit").fill, 4.5],
+        ["saved piano note", style(".tray-item.minor .tray-piano rect.marked").fill, style(".tray-item.minor .tray-piano rect:not(.marked):not(.black-key)").fill, 3],
+        ["saved black key ring", style(".tray-item.minor:last-child .tray-piano .black-key.marked").stroke, style(".tray-item.minor:last-child .tray-piano .black-key:not(.marked)").fill, 3],
+        ["saved octave label", style(".tray-piano .octave-label").fill, style(".tray-piano .octave-badge").fill, 4.5],
+      ] as [string, string, string, number][];
+    });
+    for (const [label, foreground, background, minimum] of pairs)
+      expect(contrastRatio(foreground, background), `${scheme} ${label}`).toBeGreaterThanOrEqual(minimum);
+    await page.locator(".tile.selected").focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    const focus = await page.locator(".tile.selected").evaluate((element) => {
+      const polygon = element.querySelector("polygon")!;
+      return [getComputedStyle(polygon).stroke, getComputedStyle(polygon).fill];
+    });
+    expect(contrastRatio(focus[0], focus[1]), `${scheme} selected tile focus`).toBeGreaterThanOrEqual(3);
+    await page.getByRole("button", { name: "Guitar", exact: true }).click();
+    await page.getByRole("slider", { name: "Instrument focus" }).focus();
+    await page.keyboard.press("ArrowRight");
+    const guitar = await page.evaluate(() => {
+      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+      return [
+        ["saved guitar notes", style(".tray-item.minor .tray-guitar circle").fill, style(".tray-item.minor").backgroundColor, 3],
+        ["saved fret label", style(".tray-guitar text").fill, style(".tray-item.minor").backgroundColor, 4.5],
+        ["guitar fret number", style(".guitar .fret-number").fill, style("body").backgroundColor, 4.5],
+        ["guitar played note label", style(".guitar .voicing-note .fret-note").fill, style(".guitar .voicing-note .chord-note").fill, 4.5],
+      ] as [string, string, string, number][];
+    });
+    for (const [label, foreground, background, minimum] of guitar)
+      expect(contrastRatio(foreground, background), `${scheme} ${label}`).toBeGreaterThanOrEqual(minimum);
+  }
+});
+
+test("forced colors preserve selected chord and note markings", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await openExplorer(page);
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  const colors = await page.evaluate(() => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+    return {
+      selected: style(".tile.selected polygon").fill,
+      unselected: style(".tile:not(.selected) polygon").fill,
+      cardNote: style(".tray-item .tray-piano rect.marked").fill,
+      cardKey: style(".tray-item .tray-piano rect:not(.marked):not(.black-key)").fill,
+      label: style(".tile.selected text").fill,
+    };
+  });
+  expect(colors.selected).not.toBe(colors.unselected);
+  expect(colors.cardNote).toBe(colors.selected);
+  expect(colors.cardNote).not.toBe(colors.cardKey);
+  expect(colors.label).not.toBe(colors.selected);
+  const forcedBackground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", forcedBackground);
+  await page.getByRole("button", { name: "Guitar", exact: true }).click();
+  await expect(page.locator(".tray-guitar circle[data-note-midi]")).toHaveCount(3);
+  const guitarFill = await page.locator(".tray-guitar circle").first().evaluate((element) => getComputedStyle(element).fill);
+  expect(guitarFill).toBe(colors.selected);
+});
+
 test("Duo portrait uses the safe width and keeps the explorer in view", async ({ page }) => {
   await page.setViewportSize({ width: 469, height: 684 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -47,8 +146,8 @@ test("Duo portrait uses the safe width and keeps the explorer in view", async ({
   expect(inner.piano.top).toBeGreaterThan(inner.map.bottom);
   expect(inner.piano.width).toBeGreaterThan(outer.piano.width);
   expect(inner.tray.right).toBeLessThanOrEqual(664 - insets.right);
-  expect(inner.footer.bottom).toBeLessThanOrEqual(780 - insets.bottom);
-  expect([inner.width, inner.height]).toEqual([664, 780]);
+  expect(inner.footer.bottom).toBeLessThanOrEqual(Math.max(inner.height, 780) - insets.bottom);
+  expect(inner.width).toBe(664);
   await expect(page.getByRole("button", { name: "A minor", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Play Am from tray" })).toBeVisible();
 });
@@ -142,7 +241,7 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
               [".playback-instrument button", 2], [".instrument-controls .position-control input", 1], [".help summary", 1],
               [".clear", document.querySelectorAll(".tray-item").length ? 1 : 0],
               [".play-together", document.querySelectorAll(".tray-item").length ? 1 : 0],
-              [".tray-item button", document.querySelectorAll(".tray-item").length * 3],
+              [".tray-item button", document.querySelectorAll(".tray-item").length * 4],
             ] satisfies [string, number][]) {
               const elements = [...document.querySelectorAll(selector)];
               if (elements.length !== expected) issues.push(`${selector}: expected ${expected} elements, found ${elements.length}`);
@@ -156,12 +255,12 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
             const root = document.documentElement;
             const documentWidth = Math.max(root.scrollWidth, document.body.scrollWidth);
             const documentHeight = Math.max(root.scrollHeight, document.body.scrollHeight);
-            if (scrollX !== 0 || scrollY !== 0) issues.push(`setup scrolled document to ${scrollX},${scrollY}`);
-            if (documentWidth > innerWidth + 1 || documentHeight > innerHeight + 1)
-              issues.push(`document ${documentWidth}×${documentHeight} exceeds viewport ${innerWidth}×${innerHeight}`);
+            if (scrollX !== 0) issues.push(`setup scrolled horizontally to ${scrollX}`);
+            if (documentWidth > innerWidth + 1)
+              issues.push(`document ${documentWidth}px wide exceeds viewport ${innerWidth}px`);
             for (const box of boxes) {
-              if (box.x < -1 || box.y < -1 || box.x + box.width > innerWidth + 1 || box.y + box.height > innerHeight + 1)
-                issues.push(`${box.name} outside viewport: ${JSON.stringify(box)}`);
+              if (box.x < -1 || box.x + box.width > innerWidth + 1)
+                issues.push(`${box.name} outside horizontal viewport: ${JSON.stringify(box)}`);
             }
             for (const selector of [".help summary", ".add-button", ".playback-instrument button", ".clear", ".play-together", ".tray-item button"]) {
               for (const element of document.querySelectorAll(selector)) {
@@ -212,8 +311,8 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
                   issues.push(`${selector} has no rendered area`);
                   continue;
                 }
-                if (rect.left < -1 || rect.top < -1 || rect.right > innerWidth + 1 || rect.bottom > innerHeight + 1)
-                  issues.push(`${selector} outside viewport: ${JSON.stringify(rect.toJSON())}`);
+                if (rect.left < -1 || rect.right > innerWidth + 1)
+                  issues.push(`${selector} outside horizontal viewport: ${JSON.stringify(rect.toJSON())}`);
                 for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
                   const style = getComputedStyle(ancestor);
                   const bounds = ancestor.getBoundingClientRect();
@@ -227,9 +326,11 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
             const tray = document.querySelector(".tray-content");
             const trayList = document.querySelector(".tray-content ol");
             const items = [...document.querySelectorAll(".tray-item")].map((item) => item.getBoundingClientRect());
-            if (items.some((item) => Math.abs(item.top - items[0].top) > 1)) issues.push("tray items wrapped to multiple rows");
-            if (items.length === 12 && ![tray, trayList].some((element) => element && element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)))
-              issues.push("long progression has no horizontally scrollable tray container");
+            if (items.some((item, index) => index > 0 && item.top < items[index - 1].bottom)) issues.push("tray items are not ordered vertically");
+            if (items.length === 12 && (!tray || tray.scrollHeight <= tray.clientHeight || !/auto|scroll/.test(getComputedStyle(tray).overflowY)))
+              issues.push("long progression has no vertically scrollable tray container");
+            if (trayList && trayList.scrollWidth > trayList.clientWidth + 1)
+              issues.push("tray list overflows horizontally");
             return { documentWidth, documentHeight, scrollX, scrollY, boxes, issues };
           }, position);
           const state = `${chord}, focus ${position}, tray ${trayCount}`;
@@ -336,6 +437,107 @@ test("selected tray chords play together with current voicing and clear with the
   await expect(page.getByRole("button", { name: /selected chords together/ })).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".tray-item")).toHaveCount(0);
+});
+
+test("tray diagrams follow the instrument and position used for playback", async ({ page }) => {
+  await openExplorer(page);
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await expect(page.getByText("Your little progression")).toHaveCount(0);
+  const diagram = page.locator(".tray-item .tray-voicing");
+  const marked = () => diagram.locator("[data-note-midi]").evaluateAll((nodes) =>
+    nodes.map((node) => Number((node as HTMLElement).dataset.noteMidi)).sort((a, b) => a - b));
+  const { focusStops, playbackNotes } = await import("../src/voicings");
+  const chord = { root: 0, quality: "major" } as const;
+  expect(await marked()).toEqual(playbackNotes(chord, focusStops[0], "piano").sort((a, b) => a - b));
+  await expect(diagram.locator(".octave-label")).toHaveText("C3");
+  await page.getByRole("button", { name: "Guitar", exact: true }).click();
+  await expect(diagram).toHaveClass(/tray-guitar/);
+  expect(await marked()).toEqual(playbackNotes(chord, focusStops[0], "guitar").sort((a, b) => a - b));
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  await slider.focus();
+  await page.keyboard.press("End");
+  expect(await marked()).toEqual(playbackNotes(chord, focusStops[3], "guitar").sort((a, b) => a - b));
+  await page.getByRole("button", { name: "Piano", exact: true }).click();
+  expect(await marked()).toEqual(playbackNotes(chord, focusStops[3], "piano").sort((a, b) => a - b));
+  await expect(diagram.locator(".octave-label")).toHaveText("C5");
+});
+
+test("reordering keeps duplicate chords and layer selection attached to their cards", async ({ page }) => {
+  await openExplorer(page);
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  await page.getByRole("button", { name: "Add Am 3 to layers" }).click();
+  const cards = page.locator(".tray-item");
+  await page.getByRole("button", { name: "Move Am 3", exact: true }).focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(cards.locator("b")).toHaveText(["Am", "C", "Am"]);
+  await expect(cards.first().locator(".layer-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Play Am from tray" })).toHaveCount(2);
+  await page.reload();
+  await expect(cards).toHaveCount(0);
+});
+
+test("drag handle reorders cards without playing them", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop pointer drag; mobile reorder is covered by keyboard and touch layout checks");
+  await openExplorer(page);
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  const first = page.getByRole("button", { name: "Move C 1" });
+  const second = page.getByRole("button", { name: "Move Am 2" });
+  const a = await first.boundingBox(), b = await second.boundingBox();
+  if (!a || !b) throw new Error("Missing reorder handles");
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 6, { steps: 8 });
+  await expect(page.locator(".reorder-preview")).toBeVisible();
+  await expect(page.locator(".tray-item.reordering")).toHaveCount(1);
+  await expect(page.locator(".tray-item.reorder-after")).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator(".reorder-preview")).toHaveCount(0);
+  await expect(page.locator(".tray-item b")).toHaveText(["Am", "C"]);
+  await expect(page.getByRole("button", { name: "A minor", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+test("touch drag reorders saved chords", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch input runs in the mobile project");
+  await page.setViewportSize({ width: 844, height: 600 });
+  await openExplorer(page);
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  const a = await page.getByRole("button", { name: "Move C 1" }).boundingBox();
+  const b = await page.getByRole("button", { name: "Move Am 2" }).boundingBox();
+  if (!a || !b) throw new Error("Missing reorder handles");
+  const session = await page.context().newCDPSession(page);
+  const start = { x: a.x + a.width / 2, y: a.y + a.height / 2 };
+  const end = { x: b.x + b.width / 2, y: b.y + b.height / 2 + 6 };
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: end.x, y: end.y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator(".tray-item b")).toHaveText(["Am", "C"]);
+});
+test("dragging at the phone tray edge scrolls to the next card", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch input runs in the mobile project");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openExplorer(page);
+  await page.getByRole("button", { name: "Add C to tray" }).click();
+  await page.getByRole("button", { name: "A minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Am to tray" }).click();
+  for (let index = 0; index < 8; index++)
+    await page.getByRole("button", { name: "Add Am to tray" }).click();
+  const handle = await page.getByRole("button", { name: "Move C 1" }).boundingBox();
+  const tray = await page.locator(".tray-content").boundingBox();
+  if (!handle || !tray) throw new Error("Missing tray or reorder handle");
+  const y = handle.y + handle.height / 2;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: handle.x + handle.width / 2, y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: handle.x + handle.width / 2, y: tray.y + tray.height - 6 }] });
+  await expect.poll(() => page.locator(".tray-content").evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator(".tray-item b").first()).toHaveText("Am");
 });
 test("pointer drag into tray and reload clears temporary collection", async ({
   page,
