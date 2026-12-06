@@ -6,6 +6,6 @@ A single React screen uses an SVG triangular lattice with all 12 major and 12 mi
 
 The tray stays in the document flow, moving into reach while a drag is active. The tray lives in memory and clears on reload. Users can remove individual chords, clear the tray, and add the selected chord with a button as an alternative to dragging. Repeated chords are allowed.
 
-Motion scope: coordinated entrance for every page region and lattice tile; brief selection and collection responses; tray items enter and leave. No navigation or continuous decorative animation. GSAP owns motion and cleanup; reduced motion skips movement and reaches the same visible state.
+Motion scope: coordinated entrance for page regions, lattice tiles, and note discs; brief note, chord, instrument, position, control, and tray responses. No navigation or continuous decorative animation. GSAP owns motion and cleanup; reduced motion skips movement and reaches the same visible state. The style uses neutral colors, self-hosted Rethink Sans and JetBrains Mono, and larger readable labels.
 
 Build order: music model and audio; touch-first layout and instruments; tray interaction and motion; music and browser checks at mobile and desktop sizes. Verify all lattice triangles against their chord notes, all 24 triads, touch drag, keyboard access, repeated playback, tray clearing, reduced motion, and build output.

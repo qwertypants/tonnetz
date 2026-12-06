@@ -10,6 +10,7 @@ import {
   noteName,
   pitchClasses,
   points,
+  mod,
   tiles,
   type Chord,
 } from "./music";
@@ -38,6 +39,28 @@ export default function App() {
       moved: boolean;
     } | null>(null);
   const suppressClick = useRef(false);
+  const noteOctave = position === 0 ? 4 : focusStops[position].kind === "position"
+    ? focusStops[position].octave : 4;
+  const noteMidi = (pitch: number) => (noteOctave + 1) * 12 + mod(pitch);
+  const nearestNote = (svg: SVGSVGElement, x: number, y: number) => {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const at = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+    let nearest: number | null = null;
+    let distance = Infinity;
+    points.forEach((point, index) => {
+      const projected = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+      const pixels = Math.hypot(projected.x - x, projected.y - y);
+      if (pixels < distance) {
+        distance = pixels;
+        nearest = index;
+      }
+    });
+    const box = svg.viewBox.baseVal;
+    if (at.x < box.x || at.y < box.y || at.x > box.x + box.width || at.y > box.y + box.height)
+      return null;
+    return distance <= 18 ? nearest : null;
+  };
   const { contextSafe } = useGSAP(
     () => {
       const media = gsap.matchMedia();
@@ -56,6 +79,14 @@ export default function App() {
           stagger: { each: 0.018, from: "center" },
           clearProps: "opacity",
         });
+        gsap.from(".lattice-note .note-disc", {
+          scale: 0.5,
+          transformOrigin: "50% 50%",
+          duration: 0.3,
+          stagger: { each: 0.025, from: "center" },
+          ease: "back.out(2)",
+          clearProps: "transform",
+        });
       });
       return () => media.revert();
     },
@@ -70,6 +101,17 @@ export default function App() {
       setError("Sound could not start. Tap again to try."),
     );
   };
+  const playLatticeNote = contextSafe((index: number) => {
+    playSound([noteMidi(points[index].pitch)]);
+    if (motion()) {
+      const circle = root.current?.querySelector<SVGCircleElement>(`[data-point-index="${index}"] .note-disc`);
+      if (circle) gsap.fromTo(circle, { scale: 1.55, transformOrigin: "50% 50%" },
+        { scale: 1, duration: 0.28, ease: "back.out(2)", overwrite: "auto", clearProps: "transform" });
+      const wave = root.current?.querySelector<SVGCircleElement>(`[data-point-index="${index}"] .note-wave`);
+      if (wave) gsap.fromTo(wave, { scale: 1, opacity: 0.7, transformOrigin: "50% 50%" },
+        { scale: 2.6, opacity: 0, duration: 0.5, ease: "power2.out", overwrite: "auto", clearProps: "transform,opacity" });
+    }
+  });
   const sound = (
     chord: Chord,
     nextPosition: number,
@@ -90,6 +132,14 @@ export default function App() {
         { y: 3 },
         { y: 0, duration: 0.3, overwrite: "auto" },
       );
+    if (motion()) {
+      const polygon = root.current?.querySelector<SVGPolygonElement>(`.tile[data-chord-id="${chordId(chord)}"] polygon`);
+      if (polygon) gsap.fromTo(polygon, { scale: 0.94, transformOrigin: "50% 50%" },
+        { scale: 1, duration: 0.3, ease: "back.out(2)", overwrite: "auto", clearProps: "transform" });
+      const wave = root.current?.querySelector<SVGPolygonElement>(`.tile[data-chord-id="${chordId(chord)}"] .chord-wave`);
+      if (wave) gsap.fromTo(wave, { scale: 1, opacity: 0.65, transformOrigin: "50% 50%" },
+        { scale: 1.18, opacity: 0, duration: 0.42, ease: "power2.out", overwrite: "auto", clearProps: "transform,opacity" });
+    }
   });
   const add = contextSafe((chord: Chord) => {
     const id = nextId.current++;
@@ -116,6 +166,15 @@ export default function App() {
     },
     { scope: root, dependencies: [tray.at(-1)?.id] },
   );
+  useGSAP(
+    () => {
+      if (!motion()) return;
+      gsap.fromTo(".tone-list b, .piano .lit, .guitar .voicing-note",
+        { opacity: 0.55 },
+        { opacity: 1, duration: 0.28, stagger: 0.018, overwrite: "auto", clearProps: "opacity" });
+    },
+    { scope: root, dependencies: [chordId(selected), position, instrument], revertOnUpdate: true },
+  );
   const remove = contextSafe((id: number, element: HTMLElement) => {
     const done = () =>
       setTray((items) => items.filter((item) => item.id !== id));
@@ -131,6 +190,7 @@ export default function App() {
   });
   function pointerDown(event: PointerEvent<SVGGElement>, chord: Chord) {
     if (event.button !== 0) return;
+    if (nearestNote(event.currentTarget.ownerSVGElement!, event.clientX, event.clientY) !== null) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = {
       chord,
@@ -172,8 +232,26 @@ export default function App() {
     gesture.current = null;
     setDrag(null);
   }
+  const pressControl = contextSafe((event: PointerEvent<HTMLDivElement>) => {
+    if (!motion() || !(event.target instanceof Element)) return;
+    const button = event.target.closest("button");
+    if (button) gsap.to(button, { scale: 0.96, duration: 0.14, overwrite: "auto" });
+  });
+  const releaseControl = contextSafe((event: PointerEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest("button");
+    if (button) gsap.to(button, { scale: 1, duration: 0.2, overwrite: "auto", clearProps: "transform" });
+  });
+  const cancelControl = contextSafe((event: PointerEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest("button");
+    if (button) gsap.set(button, { clearProps: "transform" });
+  });
   return (
-    <div ref={root} className={`app ${selected.quality}`}>
+    <div ref={root} className={`app ${selected.quality}`}
+      onPointerDown={pressControl}
+      onPointerUp={releaseControl}
+      onPointerCancel={cancelControl}>
       <header className="enter">
         <a className="brand" href="./" aria-label="Tonnetz home">
           <span className="brand-mark">△</span> tonnetz
@@ -182,7 +260,7 @@ export default function App() {
         <details className="help">
           <summary>Help</summary>
           <p>
-            Tap a triangle to hear its chord. Each neighbor shares a note. Use
+            Tap a note to hear it alone, or a triangle to hear its chord. Each neighbor shares a note. Use
             Position to hear the highlighted voicing on your chosen instrument.
             In All, playback uses a low-position voicing. Keep a chord with + or drag it into your progression, then tap to
             replay.
@@ -198,7 +276,7 @@ export default function App() {
           <h1>
             Follow your ear<span>.</span>
           </h1>
-          <p>Tap a triangle. Find a feeling. Keep what resonates.</p>
+          <p>Tap a note or chord. Find a feeling. Keep what resonates.</p>
         </div>
         <div className="playing-area">
           <section
@@ -215,18 +293,12 @@ export default function App() {
             <svg
               className="tonnetz"
               viewBox="0 0 665 346"
-              aria-label="Tonnetz, tap a triangle to hear its chord"
+              aria-label="Tonnetz, tap a note to hear it alone or a triangle to hear its chord"
             >
-              <defs>
-                <radialGradient id="glow">
-                  <stop stopColor="#c4df9b" stopOpacity=".12" />
-                  <stop offset="1" stopColor="#c4df9b" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <ellipse cx="330" cy="170" rx="330" ry="190" fill="url(#glow)" />
               {tiles.map((tile) => (
                 <g
                   key={chordId(tile.chord)}
+                  data-chord-id={chordId(tile.chord)}
                   className={`tile ${tile.chord.quality} ${chordId(selected) === chordId(tile.chord) ? "selected" : ""}`}
                   role="button"
                   tabIndex={0}
@@ -240,8 +312,14 @@ export default function App() {
                     setDrag(null);
                     suppressClick.current = true;
                   }}
-                  onClick={() => {
-                    if (!suppressClick.current) play(tile.chord);
+                  onClick={(event) => {
+                    if (!suppressClick.current) {
+                      const note = event.detail > 0
+                        ? nearestNote(event.currentTarget.ownerSVGElement!, event.clientX, event.clientY)
+                        : null;
+                      if (note !== null) playLatticeNote(note);
+                      else play(tile.chord);
+                    }
                     suppressClick.current = false;
                   }}
                   onKeyDown={(e) => {
@@ -254,16 +332,29 @@ export default function App() {
                   <polygon
                     points={tile.vertices.map((p) => `${p.x},${p.y}`).join(" ")}
                   />
+                  <polygon className="chord-wave"
+                    points={tile.vertices.map((p) => `${p.x},${p.y}`).join(" ")}
+                    aria-hidden="true" />
                   <text x={tile.x} y={tile.y + 6}>
                     {chordName(tile.chord)}
                   </text>
                 </g>
               ))}
-              <g className="lattice-notes" aria-hidden="true">
+              <g className="lattice-notes">
                 {points.map((p, i) => (
-                  <g key={i}>
-                    <circle cx={p.x} cy={p.y} r="10" />
-                    <text x={p.x} y={p.y + 3}>
+                  <g key={i} className="lattice-note" data-point-index={i}
+                    role="button" tabIndex={0}
+                    aria-label={`Play ${noteName(p.pitch)}${noteOctave} note`}
+                    onClick={(event) => { event.stopPropagation(); playLatticeNote(i); }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault(); event.stopPropagation(); playLatticeNote(i);
+                      }
+                    }}>
+                    <circle className="note-hit" cx={p.x} cy={p.y} r="18" />
+                    <circle className="note-wave" cx={p.x} cy={p.y} r="16" aria-hidden="true" />
+                    <circle className="note-disc" cx={p.x} cy={p.y} r="16" />
+                    <text x={p.x} y={p.y + 5}>
                       {noteName(p.pitch)}
                     </text>
                   </g>
@@ -272,7 +363,7 @@ export default function App() {
             </svg>
             <div className="layout-caption">
               <span>
-                Every triangle is a chord. Every neighbor shares a note.
+                Tap a vertex for one note. Tap inside a triangle for its chord.
               </span>
               <span className="drag-hint">
                 DRAG TO COLLECT <ArrowDown size={12} />

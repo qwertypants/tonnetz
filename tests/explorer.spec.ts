@@ -91,8 +91,8 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
     }
     await page.evaluate(async () => {
       await Promise.all([
-        document.fonts.load('450 12px "DM Sans"'),
-        document.fonts.load('750 27px "Manrope"'),
+        document.fonts.load('450 12px "Rethink Sans Variable"'),
+        document.fonts.load('750 27px "JetBrains Mono Variable"'),
       ]);
       await document.fonts.ready;
     });
@@ -376,6 +376,34 @@ test("playback produces a real audio signal at the selected pitches", async ({
   await expect
     .poll(() => page.evaluate(() => window.audioProbe.length))
     .toBe(18);
+});
+
+test("Tonnetz vertices play one note at the selected register and interiors play chords", async ({ page }, testInfo) => {
+  await installAudioProbe(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExplorer(page);
+  const vertex = page.locator('.lattice-note[data-point-index="0"]');
+  const selected = page.getByRole("button", { name: "C major", exact: true });
+  const expectSound = async (trigger: () => Promise<void>, midis: number[]) => {
+    const before = await page.evaluate(() => window.audioProbe.length);
+    await trigger();
+    await expect.poll(() => page.evaluate(() => window.audioProbe.length)).toBe(before + midis.length * 3);
+    const frequencies = await page.evaluate((count) =>
+      window.audioProbe.at(-1)!.frequency().slice(-count * 3).filter((_, index) => index % 3 === 0), midis.length);
+    frequencies.forEach((frequency, index) =>
+      expect(frequency).toBeCloseTo(440 * 2 ** ((midis[index] - 69) / 12), 3));
+  };
+  await expectSound(() => testInfo.project.name === "mobile" ? vertex.tap() : vertex.click(), [60]);
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  for (const [value, midi] of [[1, 48], [2, 60], [3, 72]] as const) {
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveValue(String(value));
+    await expectSound(async () => { await vertex.focus(); await page.keyboard.press("Enter"); }, [midi]);
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+  }
+  await expectSound(() => selected.click(), [72, 76, 79]);
 });
 
 test("instrument diagrams play marked notes alone and other diagram clicks as chords", async ({ page }, testInfo) => {
@@ -669,7 +697,7 @@ test("position control updates both instruments and preserves focus through rota
   await page.getByRole("button", { name: "Add Am to tray" }).click();
   await page.getByText("Help", { exact: true }).click();
   await expect(
-    page.getByText(/Tap a triangle to hear its chord/),
+    page.getByText(/Tap a note to hear it alone, or a triangle to hear its chord/),
   ).toBeVisible();
   await page.getByText("Help", { exact: true }).click();
   for (const viewport of [

@@ -150,8 +150,8 @@ test("the built app is installable and plays both instruments on first use offli
   await expect(offline.locator(".tile")).toHaveCount(24);
   expect(await offline.evaluate(async () => {
     const fonts = await Promise.all([
-      document.fonts.load('450 12px "DM Sans"'),
-      document.fonts.load('750 27px "Manrope"'),
+      document.fonts.load('450 12px "Rethink Sans Variable"'),
+      document.fonts.load('750 27px "JetBrains Mono Variable"'),
     ]);
     return fonts.map((faces) => faces.map((face) => face.status));
   })).toEqual([["loaded"], ["loaded"]]);

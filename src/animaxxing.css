@@ -1,0 +1,145 @@
+:root {
+  color-scheme: light;
+  --canvas: #fff;
+  --foreground: #171717;
+  --muted: #525252;
+  --border: #d4d4d4;
+  --surface: #fafafa;
+  --surface-hover: #f0f0f0;
+  --focus: #171717;
+  --ink-on-inverse: #fff;
+  --lime: var(--foreground);
+  --accent: var(--foreground);
+  --line: var(--border);
+  --strong-line: var(--muted);
+  font-family: "Rethink Sans Variable", sans-serif;
+  color: var(--foreground);
+  background: var(--canvas);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #0a0a0a;
+    --foreground: #ededed;
+    --muted: #a3a3a3;
+    --border: #404040;
+    --surface: #171717;
+    --surface-hover: #262626;
+    --focus: #ededed;
+    --ink-on-inverse: #0a0a0a;
+  }
+}
+
+body, header, .app { background: var(--canvas); color: var(--foreground); }
+::selection { background: var(--foreground); color: var(--ink-on-inverse); }
+button:focus-visible, a:focus-visible, .tile:focus-visible,
+.lattice-note:focus-visible, summary:focus-visible,
+input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+.app.minor { --accent: var(--foreground); }
+.brand, h1, .selected-name h2, .tile text, .tray-item b {
+  font-family: "Rethink Sans Variable", sans-serif;
+  font-weight: 800;
+}
+.brand { letter-spacing: -.04em; }
+.brand-mark, .brand-dot, header > svg, h1 > span,
+.eyebrow, .tray-heading h2 > svg, .drop-icon { color: var(--foreground); }
+h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
+.intro p, .layout-caption, .focus-caption { color: var(--muted); font-size: max(13px, .85rem); }
+
+.eyebrow, .section-label, .legend, .layout-caption,
+.drag-hint, .position-caption, .focus-caption, .temporary,
+.tray-footer, .tone-list small, footer, .tray-item small,
+.tray-item button > span {
+  font-family: "JetBrains Mono Variable", monospace;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.section-label, .legend { font-size: 11px; }
+.eyebrow > span, .major-dot, .minor-dot { background: var(--foreground); }
+.minor-dot { opacity: .45; }
+.explorer, .tray { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: none; backdrop-filter: none; }
+.tonnetz { color: var(--foreground); }
+.tile polygon, .tile.minor polygon { fill: var(--surface); stroke: var(--muted); stroke-width: 1; filter: none; }
+.tile.minor polygon { fill: var(--surface-hover); }
+.tile text, .tile.minor text { fill: var(--foreground); font-size: 18px; }
+.tile.selected polygon, .tile.minor.selected polygon {
+  fill: var(--foreground); stroke: var(--foreground); stroke-width: 2; filter: none;
+}
+.tile.selected text, .tile.minor.selected text { fill: var(--ink-on-inverse); }
+.tile .chord-wave { fill: none; stroke: var(--foreground); stroke-width: 2; opacity: 0; pointer-events: none; }
+.tile:focus-visible polygon, .tile.selected:focus-visible polygon {
+  stroke: var(--focus); stroke-width: 3; stroke-dasharray: 5 3;
+}
+.lattice-notes { pointer-events: auto; }
+.lattice-note { cursor: pointer; }
+.lattice-note .note-hit { fill: transparent; stroke: none; }
+.lattice-note .note-wave { fill: none; stroke: var(--foreground); stroke-width: 2; opacity: 0; pointer-events: none; }
+.lattice-note .note-disc { fill: var(--canvas); stroke: var(--foreground); stroke-width: 1.5; }
+.lattice-note text { fill: var(--foreground); font-family: "Rethink Sans Variable", sans-serif; font-size: 18px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+.lattice-note:focus-visible { outline: none; }
+.lattice-note:focus-visible .note-disc { stroke-width: 3; stroke-dasharray: 2 2; }
+.lattice-note:hover .note-disc { fill: var(--surface-hover); }
+
+.selected-name h2 { color: var(--foreground); }
+.selected-name > span, .tone-list b { color: var(--foreground); }
+.tone-list b { font-weight: 700; }
+.add-button, .playback-instrument button, .clear, .tray-item,
+.tray-item.minor { border: 2px solid var(--foreground); border-radius: 3px; background: var(--canvas); color: var(--foreground); box-shadow: none; }
+.add-button { font-weight: 800; text-transform: uppercase; font-size: 12px; }
+.add-button:active, .playback-instrument button[aria-pressed="true"] {
+  background: var(--foreground); color: var(--ink-on-inverse); border-color: var(--foreground); box-shadow: none;
+}
+.tray-heading h2 { color: var(--foreground); font-weight: 800; font-size: 14px; }
+.tray-item b, .tray-item.minor b { color: var(--foreground); font-weight: 800; }
+.tray-empty { border: 1px dashed var(--muted); border-radius: 2px; }
+.tray-empty p, .tray-empty p > span { color: var(--foreground); font-size: 13px; }
+.tray.over { background: var(--surface-hover); outline: 2px solid var(--focus); }
+.tray.dragging { box-shadow: none; }
+.drag-ghost, .drag-ghost.minor { background: var(--foreground); color: var(--ink-on-inverse); box-shadow: none; border-radius: 3px; }
+.audio-error { color: var(--foreground); font-size: 14px; }
+.help summary { color: var(--foreground); font-size: 13px; font-weight: 700; }
+.help p { color: var(--foreground); background: var(--surface); border-color: var(--border); border-radius: 3px; box-shadow: none; font-size: 15px; }
+.position-control { --position-track: var(--muted); }
+.position-caption { width: 67px; }
+.position-caption, .position-caption output, .playback-instrument > span {
+  color: var(--foreground); font-family: "JetBrains Mono Variable", monospace; font-size: 11px;
+}
+.position-control input::-webkit-slider-thumb { border-color: var(--canvas); }
+.position-control input::-moz-range-thumb { border-color: var(--canvas); }
+.piano .lit, .guitar .voicing-note { filter: none; }
+
+.piano .white-key { fill: var(--canvas); stroke: var(--muted); }
+.piano .white-key.lit { fill: var(--foreground); }
+.piano .black-key { fill: var(--muted); stroke: var(--foreground); }
+.piano .black-key.lit { fill: var(--foreground); stroke: var(--canvas); }
+.piano text, .piano .black-label { fill: var(--ink-on-inverse); font-family: "Rethink Sans Variable", sans-serif; font-weight: 800; }
+.piano circle { fill: var(--ink-on-inverse); }
+.guitar text, .guitar .fret-note { fill: var(--foreground); font-family: "Rethink Sans Variable", sans-serif; font-weight: 700; }
+.guitar > rect { fill: var(--surface-hover); }
+.guitar .fret, .guitar .nut, .string { stroke: var(--muted); }
+.guitar .fret-marker { fill: var(--muted); }
+.guitar .root-note, .guitar .voicing-note .chord-note { fill: var(--foreground); stroke: var(--foreground); }
+.guitar .chord-note { fill: var(--surface); stroke: var(--foreground); }
+.guitar .root-note + .fret-note, .guitar .voicing-note .fret-note { fill: var(--ink-on-inverse); }
+
+@media (hover: hover) {
+  .tile:not(.selected, :focus-visible):hover polygon,
+  .tile.minor:not(.selected, :focus-visible):hover polygon { fill: var(--surface-hover); stroke: var(--foreground); }
+  .add-button:hover, .clear:hover { background: var(--surface-hover); color: var(--foreground); }
+}
+
+@media screen {
+  footer { padding: 2px 0 4px; line-height: 1; }
+  .section-label, .legend { font-size: 11px; }
+  .tile text { font-size: 24px; }
+  .lattice-note text { font-size: 20px; }
+  .tone-list small, .tray-item small, .tray-item button > span { font-size: 11px; }
+  .tray-heading h2 { font-size: 13px; }
+  .tray-empty p { font-size: 13px; }
+  footer { font-size: 11px; }
+}
