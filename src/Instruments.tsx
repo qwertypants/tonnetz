@@ -116,7 +116,7 @@ function Guitar({
       ? voicing.some((p) => p.string === string && p.fret === fret)
       : chordTone(chord, guitarTuning[string] + fret);
   const description = voicing
-    ? `, play ${voicing.map((p) => `string ${p.string + 1} fret ${p.fret}`).join(", ")}, skip other strings`
+    ? `, ${voicing.map((p) => `string ${p.string + 1} fret ${p.fret}`).join(", ")}``
     : "";
   return (
     <svg
@@ -221,28 +221,17 @@ export function Instruments({
   const notes = octave === null ? null : pianoVoicing(chord, octave);
   return (
     <>
-      <p className="compact-focus-detail" aria-live="polite">
-        {focus.kind === "all"
-          ? "All chord positions"
-          : `${focus.label} · octave ${focus.octave} · frets ${focus.range.min}–${focus.range.max}`}
-      </p>
       <div className={`instrument-grid${focus.kind === "all" ? " stacked" : ""}`}>
         <div className="instrument">
           <Piano chord={chord} octave={octave} />
           {notes && (
             <p className="focus-caption">
-              Play{" "}
               {notes.map((midi) => noteWithOctave(chord, midi)).join(" · ")}
             </p>
           )}
         </div>
         <div className="instrument">
           <Guitar chord={chord} range={range} />
-          {range && (
-            <p className="focus-caption">
-              × skip{range.min === 0 && " · 0 open"}
-            </p>
-          )}
         </div>
       </div>
     </>

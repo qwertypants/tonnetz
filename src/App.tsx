@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Plus, X, Volume2, ArrowDown, AudioLines, Trash2 } from "lucide-react";
+import { Plus, X, Volume2, ArrowDown, AudioLines, Trash2, Piano, Guitar } from "lucide-react";
 import {
   chordId,
   chordName,
@@ -176,27 +176,6 @@ export default function App() {
           <span className="brand-mark">△</span> tonnetz
           <span className="brand-dot">.</span>
         </a>
-        <div className="position-control">
-          <div className="position-caption">
-            <label htmlFor="instrument-focus">Position</label>
-            <output htmlFor="instrument-focus" aria-hidden="true">
-              {focusStops[position].label}
-            </output>
-          </div>
-          <input
-            id="instrument-focus"
-            type="range"
-            min="0"
-            max={focusStops.length - 1}
-            step="1"
-            value={position}
-            aria-label="Instrument focus"
-            aria-valuetext={focusStops[position].label}
-            onChange={(event) =>
-              changePosition(event.currentTarget.valueAsNumber)
-            }
-          />
-        </div>
         <details className="help">
           <summary>Help</summary>
           <p>
@@ -323,26 +302,51 @@ export default function App() {
                 <span>Keep chord</span>
               </button>
             </div>
-            <div
-              className="playback-instrument"
-              role="group"
-              aria-label="Playback instrument"
-            >
-              <span>Play</span>
-              {(["piano", "guitar"] satisfies PlaybackInstrument[]).map(
-                (choice) => (
-                  <button
-                    key={choice}
-                    aria-pressed={instrument === choice}
-                    onClick={() => {
-                      setInstrument(choice);
-                      sound(selected, position, choice);
-                    }}
-                  >
-                    {choice === "piano" ? "Piano" : "Guitar"}
-                  </button>
-                ),
-              )}
+            <div className="instrument-controls">
+              <div
+                className="playback-instrument"
+                role="group"
+                aria-label="Playback instrument"
+              >
+                <span>Play</span>
+                {(["piano", "guitar"] satisfies PlaybackInstrument[]).map(
+                  (choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      aria-label={choice === "piano" ? "Piano" : "Guitar"}
+                      aria-pressed={instrument === choice}
+                      onClick={() => {
+                        setInstrument(choice);
+                        sound(selected, position, choice);
+                      }}
+                    >
+                      {choice === "piano" ? <Piano size={20} aria-hidden="true" /> : <Guitar size={20} aria-hidden="true" />}
+                    </button>
+                  ),
+                )}
+              </div>
+              <div className="position-control">
+                <div className="position-caption">
+                  <label htmlFor="instrument-focus">Position</label>
+                  <output htmlFor="instrument-focus" aria-hidden="true">
+                    {focusStops[position].label}
+                  </output>
+                </div>
+                <input
+                  id="instrument-focus"
+                  type="range"
+                  min="0"
+                  max={focusStops.length - 1}
+                  step="1"
+                  value={position}
+                  aria-label="Instrument focus"
+                  aria-valuetext={focusStops[position].label}
+                  onChange={(event) =>
+                    changePosition(event.currentTarget.valueAsNumber)
+                  }
+                />
+              </div>
             </div>
             <Instruments
               chord={selected}

@@ -702,9 +702,9 @@ footer > span:last-child {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 0 1 188px;
+  flex: 1 1 188px;
   min-width: 96px;
-  margin-inline: auto;
+  max-width: 260px;
 }
 .position-caption {
   display: grid;
@@ -768,6 +768,7 @@ summary:focus-visible {
 .help {
   position: relative;
   flex-shrink: 0;
+  margin-left: auto;
 }
 .help summary {
   cursor: pointer;
@@ -790,21 +791,25 @@ summary:focus-visible {
   z-index: 20;
   box-shadow: 0 8px 24px #0006;
 }
-.compact-focus-detail {
-  display: none;
+.instrument-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
 }
-
 .playback-instrument {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
   color: var(--muted);
   font-size: 12px;
 }
 .playback-instrument button {
   min-height: 44px;
-  padding: 8px 14px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--strong-line);
@@ -945,14 +950,6 @@ summary:focus-visible {
   .add-button > span {
     display: none;
   }
-  .compact-focus-detail {
-    display: block;
-    align-self: center;
-    margin: 0;
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.4;
-  }
   .instrument-grid {
     grid-column: 1 / -1;
     gap: 8px;
@@ -1009,15 +1006,18 @@ summary:focus-visible {
     display: none;
   }
   .playback-instrument {
-    margin: 0;
     gap: 4px;
+  }
+  .instrument-controls {
+    grid-column: 1 / -1;
+    margin: 0;
+    gap: 8px;
   }
   .playback-instrument > span {
     display: none;
   }
   .playback-instrument button {
     padding: 8px;
-    font-size: 11px;
   }
   .tray-content ol {
     overflow: visible;
