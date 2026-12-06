@@ -80,7 +80,13 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
             {highlighted(p) && (
               <>
                 <circle cx={x} cy="70" r="4" />
-                <text className="black-label" x={x} y="97">
+                <text
+                  className="black-label"
+                  x={x}
+                  y="97"
+                  textLength="20"
+                  lengthAdjust="spacingAndGlyphs"
+                >
                   {chordNoteName(chord, p)}
                 </text>
               </>
@@ -164,35 +170,38 @@ function Guitar({
             y2={30 + string * 21}
             strokeWidth={0.7 + string * 0.22}
           />
-          {frets.map(
-            (fret) =>
-              highlighted(string, fret) && (
-                <g
-                  key={fret}
-                  data-string={string + 1}
-                  data-fret={fret}
-                  className={voicing ? "voicing-note" : ""}
+          {frets.map((fret) => {
+            if (!highlighted(string, fret)) return null;
+            const name = chordNoteName(chord, midi + fret);
+            return (
+              <g
+                key={fret}
+                data-string={string + 1}
+                data-fret={fret}
+                className={voicing ? "voicing-note" : ""}
+              >
+                <circle
+                  className={
+                    (midi + fret) % 12 === chord.root
+                      ? "root-note"
+                      : "chord-note"
+                  }
+                  cx={fretCenter(fret)}
+                  cy={30 + string * 21}
+                  r="9"
+                />
+                <text
+                  className="fret-note"
+                  x={fretCenter(fret)}
+                  y={34 + string * 21}
+                  textLength={name.length > 1 ? 14 : undefined}
+                  lengthAdjust="spacingAndGlyphs"
                 >
-                  <circle
-                    className={
-                      (midi + fret) % 12 === chord.root
-                        ? "root-note"
-                        : "chord-note"
-                    }
-                    cx={fretCenter(fret)}
-                    cy={30 + string * 21}
-                    r="9"
-                  />
-                  <text
-                    className="fret-note"
-                    x={fretCenter(fret)}
-                    y={34 + string * 21}
-                  >
-                    {chordNoteName(chord, midi + fret)}
-                  </text>
-                </g>
-              ),
-          )}
+                  {name}
+                </text>
+              </g>
+            );
+          })}
         </g>
       ))}
     </svg>

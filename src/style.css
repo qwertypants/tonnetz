@@ -1053,13 +1053,16 @@ summary:focus-visible {
     font-size: 26px;
   }
   .piano .black-label {
-    font-size: 20px;
+    font-size: 14px;
   }
   .guitar text {
     font-size: 15px;
   }
   .guitar .fret-note {
     font-size: 14px;
+  }
+  .guitar .fret-note[textLength] {
+    font-size: 11px;
   }
   .guitar .string-status {
     font-size: 13px;
