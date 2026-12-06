@@ -47,7 +47,7 @@ button:focus-visible, a:focus-visible, .tile:focus-visible,
 input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 .app.minor { --accent: var(--minor); --key-active: var(--key-minor); }
-.brand, h1, .selected-name h2, .tile text, .tray-item b {
+.brand, h1, .selected-name h2, .tile text, .tray-play b {
   font-family: "Rethink Sans Variable", sans-serif;
   font-weight: 800;
 }
@@ -59,8 +59,7 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
 
 .eyebrow, .section-label, .legend, .layout-caption,
 .drag-hint, .position-caption, .focus-caption, .temporary,
-.tray-footer, .tone-list small, footer, .tray-item small,
-.tray-item button > span {
+.tray-heading h2, .tone-list small, footer {
   font-family: "JetBrains Mono Variable", monospace;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -105,8 +104,8 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
 }
 .tray-item { --card-accent: var(--major); }
 .tray-item.minor { --card-accent: var(--minor); }
-.tray-item b, .tray-item.minor b { color: var(--card-accent); font-weight: 800; }
-.tray-item .layer-toggle, .tray-item .remove { color: var(--foreground); border-color: var(--border); }
+.tray-play b { color: var(--card-accent); }
+.tray-item :is(.layer-toggle, .remove, .reorder-handle) { color: var(--foreground); border-color: var(--border); }
 .tray-item .layer-toggle[aria-pressed="true"] { background: var(--card-accent); color: var(--ink-on-inverse); }
 .tray-item .reorder-handle { color: var(--foreground); background: var(--surface-hover); }
 .tray-item.reordering { background: var(--surface-hover); opacity: .55; border-style: dashed; }
@@ -119,7 +118,6 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
   border-radius: 3px;
   box-shadow: 5px 6px 0 var(--muted);
 }
-.reorder-preview b { color: var(--card-accent); }
 .reorder-preview.minor { --card-accent: var(--minor); }
 .reorder-preview:not(.minor) { --card-accent: var(--major); }
 .tray-piano rect { fill: var(--piano-white); stroke: var(--piano-black); stroke-width: .8; }
@@ -136,7 +134,7 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
 .play-together { background: var(--accent); border: 2px solid var(--accent); color: var(--ink-on-inverse); font-weight: 800; }
 .play-together:disabled { background: var(--surface-hover); border-color: var(--border); color: var(--muted); opacity: 1; }
 .tray-empty { border: 1px dashed var(--muted); border-radius: 2px; }
-.tray-empty p, .tray-empty p > span { color: var(--foreground); font-size: 13px; }
+.tray-empty p { color: var(--foreground); font-size: 13px; }
 .tray.over { background: var(--surface-hover); outline: 2px solid var(--focus); }
 .tray.dragging { box-shadow: none; }
 .drag-ghost { background: var(--major); color: var(--ink-on-inverse); box-shadow: none; border-radius: 3px; }
@@ -171,6 +169,7 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
   .tile:not(.selected, :focus-visible):hover polygon,
   .tile.minor:not(.selected, :focus-visible):hover polygon { fill: var(--surface-hover); stroke: var(--foreground); }
   .add-button:hover, .clear:hover { background: var(--surface-hover); color: var(--foreground); }
+  .tray-item :is(.tray-play, .remove, .layer-toggle[aria-pressed="false"]):hover { background: var(--surface-hover); }
 }
 
 @media screen {
@@ -178,9 +177,6 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
   .section-label, .legend { font-size: 11px; }
   .tile text { font-size: 24px; }
   .lattice-note text { font-size: 20px; }
-  .tone-list small, .tray-item small, .tray-item button > span { font-size: 11px; }
-  .tray-heading h2 { font-size: 13px; }
-  .tray-empty p { font-size: 13px; }
   footer { font-size: 11px; }
 }
 

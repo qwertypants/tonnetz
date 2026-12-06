@@ -326,7 +326,16 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
             const tray = document.querySelector(".tray-content");
             const trayList = document.querySelector(".tray-content ol");
             const items = [...document.querySelectorAll(".tray-item")].map((item) => item.getBoundingClientRect());
-            if (items.some((item, index) => index > 0 && item.top < items[index - 1].bottom)) issues.push("tray items are not ordered vertically");
+            const workspaceWidth = document.querySelector(".app")?.getBoundingClientRect().width ?? 0;
+            const columns = workspaceWidth >= 1000 && innerWidth > innerHeight && innerHeight >= 501 ? 2 : 1;
+            for (const [index, item] of items.entries()) {
+              const previous = items[index - 1];
+              const above = items[index - columns];
+              if (index % columns !== 0 && (item.left < previous.right || Math.abs(item.top - previous.top) > 1))
+                issues.push("tray columns overlap or are misaligned");
+              if (above && (item.top < above.bottom || Math.abs(item.left - above.left) > 1))
+                issues.push("tray rows overlap or are misaligned");
+            }
             if (items.length === 12 && (!tray || tray.scrollHeight <= tray.clientHeight || !/auto|scroll/.test(getComputedStyle(tray).overflowY)))
               issues.push("long progression has no vertically scrollable tray container");
             if (trayList && trayList.scrollWidth > trayList.clientWidth + 1)
@@ -460,6 +469,15 @@ test("tray diagrams follow the instrument and position used for playback", async
   await page.getByRole("button", { name: "Piano", exact: true }).click();
   expect(await marked()).toEqual(playbackNotes(chord, focusStops[3], "piano").sort((a, b) => a - b));
   await expect(diagram.locator(".octave-label")).toHaveText("C5");
+
+  await page.getByRole("button", { name: "B minor", exact: true }).click();
+  await page.getByRole("button", { name: "Add Bm to tray" }).click();
+  const highFSharp = page.getByRole("button", { name: "Play Bm from tray" }).locator("[data-note-midi='90']");
+  await expect(highFSharp).toHaveClass(/black-key/);
+  expect(await highFSharp.evaluate((key: SVGRectElement) => {
+    const bounds = key.getBBox();
+    return bounds.x + bounds.width < (key.ownerSVGElement?.viewBox.baseVal.width ?? 0);
+  })).toBe(true);
 });
 
 test("reordering keeps duplicate chords and layer selection attached to their cards", async ({ page }) => {
@@ -482,6 +500,8 @@ test("reordering keeps duplicate chords and layer selection attached to their ca
 
 test("drag handle reorders cards without playing them", async ({ page, isMobile }) => {
   test.skip(isMobile, "Desktop pointer drag; mobile reorder is covered by keyboard and touch layout checks");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await openExplorer(page);
   await page.getByRole("button", { name: "Add C to tray" }).click();
   await page.getByRole("button", { name: "A minor", exact: true }).click();
@@ -490,9 +510,11 @@ test("drag handle reorders cards without playing them", async ({ page, isMobile 
   const second = page.getByRole("button", { name: "Move Am 2" });
   const a = await first.boundingBox(), b = await second.boundingBox();
   if (!a || !b) throw new Error("Missing reorder handles");
+  expect(b.y).toBeCloseTo(a.y);
+  expect(b.x).toBeGreaterThan(a.x + a.width);
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 6, { steps: 8 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
   await expect(page.locator(".reorder-preview")).toBeVisible();
   await expect(page.locator(".tray-item.reordering")).toHaveCount(1);
   await expect(page.locator(".tray-item.reorder-after")).toHaveCount(1);
@@ -500,6 +522,8 @@ test("drag handle reorders cards without playing them", async ({ page, isMobile 
   await expect(page.locator(".reorder-preview")).toHaveCount(0);
   await expect(page.locator(".tray-item b")).toHaveText(["Am", "C"]);
   await expect(page.getByRole("button", { name: "A minor", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Move C 2" }).press("ArrowLeft");
+  await expect(page.locator(".tray-item b")).toHaveText(["C", "Am"]);
 });
 test("touch drag reorders saved chords", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Touch input runs in the mobile project");

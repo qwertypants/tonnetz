@@ -13,7 +13,7 @@ export function TrayVoicing({ chord, position, instrument }: {
     const firstFret = range.min;
     const fretCount = range.max - range.min + 1;
     return (
-      <svg className="tray-voicing tray-guitar" viewBox="0 0 112 48" aria-hidden="true">
+      <svg className="tray-voicing tray-guitar" viewBox="0 0 112 57" aria-hidden="true">
         {Array.from({ length: 6 }, (_, string) => (
           <line key={string} x1="9" x2="103" y1={5 + string * 7.5} y2={5 + string * 7.5} />
         ))}
@@ -25,7 +25,7 @@ export function TrayVoicing({ chord, position, instrument }: {
             cx={fret === firstFret && fret === 0 ? 9 : 9 + (fret - firstFret + 0.5) * 94 / fretCount}
             cy={5 + string * 7.5} r="3.5" />
         ))}
-        <text x="2" y="47">{firstFret === 0 ? "OPEN" : `${firstFret}fr`}</text>
+        <text x="9" y="53">{firstFret === 0 ? "OPEN" : `${firstFret}fr`}</text>
       </svg>
     );
   }
@@ -33,11 +33,13 @@ export function TrayVoicing({ chord, position, instrument }: {
   const octave = focus.kind === "position" ? focus.octave : 3;
   const notes = pianoVoicing(chord, octave);
   const start = (octave + 1) * 12;
-  const end = Math.max(start + 11, ...notes);
+  const lastNote = Math.max(start + 11, ...notes);
+  const isWhiteKey = (midi: number) => [0, 2, 4, 5, 7, 9, 11].includes(midi % 12);
+  const end = isWhiteKey(lastNote) ? lastNote : lastNote + 1;
   const white = Array.from({ length: end - start + 1 }, (_, index) => start + index)
-    .filter((midi) => [0, 2, 4, 5, 7, 9, 11].includes(midi % 12));
+    .filter(isWhiteKey);
   const black = Array.from({ length: end - start + 1 }, (_, index) => start + index)
-    .filter((midi) => !white.includes(midi));
+    .filter((midi) => !isWhiteKey(midi));
   return (
     <svg className="tray-voicing tray-piano" viewBox={`0 0 ${white.length * 12} 42`} aria-hidden="true">
       {white.map((midi, index) => (
