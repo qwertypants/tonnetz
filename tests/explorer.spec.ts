@@ -121,10 +121,10 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
           for (let step = 0; step < position; step++) await page.keyboard.press("ArrowUp");
           await expect(slider).toHaveValue(String(position));
           await expect(page.locator(".tray-item")).toHaveCount(trayCount);
-          const geometry = await page.evaluate(() => {
+          const geometry = await page.evaluate((position) => {
             const selectors = [
               "header", ".tonnetz", ".chord-heading", ".playback-instrument",
-              ".compact-focus-detail", ".instrument-label", ".piano", ".guitar", ".focus-caption", ".position-rail", ".tray", "footer",
+              ".compact-focus-detail", ".piano", ".guitar", ".focus-caption", ".tray", "footer",
             ];
             const boxes = selectors.flatMap((selector) =>
               [...document.querySelectorAll(selector)].flatMap((element, index) => {
@@ -137,9 +137,9 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
             for (const [selector, expected] of [
               ["header", 1], [".tonnetz", 1], [".tile", 24], [".chord-heading", 1],
               [".playback-instrument", 1], [".piano", 1], [".guitar", 1],
-              [".position-rail", 1], [".tray", 1], [".instrument-label", 2],
+              [".tray", 1],
               [".selected-name", 1], [".tone-list", 1], [".add-button", 1],
-              [".playback-instrument button", 2], [".position-rail input", 1], [".help summary", 1],
+              [".playback-instrument button", 2], ["header .position-control input", 1], [".help summary", 1],
               [".clear", document.querySelectorAll(".tray-item").length ? 1 : 0],
               [".tray-item button", document.querySelectorAll(".tray-item").length * 2],
             ] satisfies [string, number][]) {
@@ -169,8 +169,19 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
                   issues.push(`${element.getAttribute("aria-label") ?? element.textContent?.trim()}: hit area ${rect.width.toFixed(1)}×${rect.height.toFixed(1)} below 44×44`);
               }
             }
-            const positionControl = document.querySelector(".position-rail input")?.getBoundingClientRect();
-            if (!positionControl || positionControl.width < 43.5) issues.push("position slider cross-axis hit area below 44px");
+            const positionControl = document.querySelector("header .position-control input")?.getBoundingClientRect();
+            if (!positionControl || positionControl.width < 43.5 || positionControl.height < 43.5)
+              issues.push("position slider hit area below 44×44");
+            const piano = document.querySelector(".piano")?.getBoundingClientRect();
+            const guitar = document.querySelector(".guitar")?.getBoundingClientRect();
+            if (!piano || !guitar) {
+              issues.push("missing instrument diagrams");
+            } else if (position === 0) {
+              if (piano.bottom > guitar.top || Math.abs(piano.left - guitar.left) > 1)
+                issues.push("instruments are not stacked in All");
+            } else if (piano.right > guitar.left || Math.abs(piano.y - guitar.y) > 1) {
+              issues.push("instruments are not side by side");
+            }
             for (let index = 0; index < boxes.length; index++) {
               const a = boxes[index];
               for (const b of boxes.slice(index + 1)) {
@@ -193,7 +204,7 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
               }
             }
             // Check children as well: an outer panel fitting must not hide its diagram or controls.
-            for (const selector of [".piano", ".guitar", ".selected-name", ".tone-list", ".add-button", ".playback-instrument button", ".position-rail input", ".clear"]) {
+            for (const selector of [".piano", ".guitar", ".selected-name", ".tone-list", ".add-button", ".playback-instrument button", "header .position-control input", ".clear"]) {
               for (const element of document.querySelectorAll(selector)) {
                 const rect = element.getBoundingClientRect();
                 if (!rect.width || !rect.height) {
@@ -219,7 +230,7 @@ for (const [width, height, safeBottom = 0, safeTop = 0] of [
             if (items.length === 12 && ![tray, trayList].some((element) => element && element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)))
               issues.push("long progression has no horizontally scrollable tray container");
             return { documentWidth, documentHeight, scrollX, scrollY, boxes, issues };
-          });
+          }, position);
           const state = `${chord}, focus ${position}, tray ${trayCount}`;
           measurements.push({ state, ...geometry });
           failures.push(...geometry.issues.map((issue) => `${state}: ${issue}`));
@@ -367,7 +378,7 @@ test("playback produces a real audio signal at the selected pitches", async ({
     .toBe(18);
 });
 
-test("shared slider focuses both instruments while preserving other chord positions", async ({
+test("shared slider crops both instruments to a steady range for each position", async ({
   page,
 }) => {
   await openExplorer(page);
@@ -379,25 +390,52 @@ test("shared slider focuses both instruments while preserving other chord positi
     for (let index = 0; index < Number(value); index++)
       await page.keyboard.press("ArrowUp");
   };
+  const expectRanges = async (
+    firstKey: number,
+    keyCount: number,
+    firstFret: number,
+    fretCount: number,
+  ) => {
+    const keys = await page.locator(".piano [data-midi]").evaluateAll(
+      (elements) => elements
+        .map((element) => Number(element.getAttribute("data-midi")))
+        .sort((a, b) => a - b),
+    );
+    expect(keys).toEqual(
+      Array.from({ length: keyCount }, (_, index) => firstKey + index),
+    );
+    expect(await page.locator(".guitar .fret-number").allTextContents()).toEqual(
+      Array.from({ length: fretCount }, (_, index) => String(firstFret + index)),
+    );
+    await expect(page.locator(".guitar .string")).toHaveCount(6);
+  };
+  const expectFingeringOnly = async () => {
+    await expect(page.locator(".piano .lit")).toHaveCount(3);
+    await expect(page.locator(".piano text")).toHaveCount(3);
+    await expect(page.locator(".guitar [data-fret]")).toHaveCount(3);
+    await expect(page.locator(".guitar .voicing-note")).toHaveCount(3);
+  };
   await expect(slider).toHaveValue("0");
+  await expectRanges(48, 48, 0, 13);
   await expect(page.locator(".piano .lit")).toHaveCount(12);
   const totalGuitar = await page.locator(".guitar [data-fret]").count();
   expect(totalGuitar).toBeGreaterThan(3);
   await choose("1");
   await expect(slider).toHaveValue("1");
+  await expectRanges(48, 20, 0, 5);
   await expect(page.getByText("Play C3 · E3 · G3")).toBeVisible();
-  await expect(page.locator(".piano .lit")).toHaveCount(3);
-  await expect(page.locator(".piano .context-key")).toHaveCount(9);
-  await expect(page.locator(".guitar .voicing-note")).toHaveCount(3);
-  await expect(page.locator(".guitar .context-note")).toHaveCount(
-    totalGuitar - 3,
-  );
+  await expectFingeringOnly();
+  await expect(page.locator(".guitar .nut")).toHaveCount(1);
+  await expect(page.locator('.guitar .voicing-note[data-fret="0"]')).toHaveCount(2);
   await choose("2");
   await expect(slider).toHaveValue("2");
+  await expectRanges(60, 20, 3, 5);
+  await expectFingeringOnly();
+  await expect(page.locator(".guitar .nut")).toHaveCount(0);
   await expect(page.getByText("Play C4 · E4 · G4")).toBeVisible();
   await expect(
     page.getByRole("img", { name: /C chord tones on a standard/ }),
-  ).toHaveAccessibleName(/string 1 fret 3, string 2 fret 5, string 3 fret 5/);
+  ).toHaveAccessibleName(/frets 3 through 7, play string 1 fret 3, string 2 fret 5, string 3 fret 5/);
   expect(
     await page
       .locator(".piano .lit")
@@ -407,6 +445,8 @@ test("shared slider focuses both instruments while preserving other chord positi
   ).toEqual([60, 64, 67]);
   await choose("3");
   await expect(slider).toHaveValue("3");
+  await expectRanges(72, 20, 8, 5);
+  await expectFingeringOnly();
   await expect(page.getByText("Play C5 · E5 · G5")).toBeVisible();
   const frets = await page
     .locator(".guitar .voicing-note")
@@ -417,11 +457,19 @@ test("shared slider focuses both instruments while preserving other chord positi
   await page.getByRole("button", { name: "A minor", exact: true }).click();
   await expect(slider).toHaveValue("3");
   await expect(page.getByText("Play A5 · C6 · E6")).toBeVisible();
-  await expect(page.locator(".piano .context-key")).toHaveCount(9);
+  await expectRanges(72, 20, 8, 5);
+  await expectFingeringOnly();
+  await page.getByRole("button", { name: "B major", exact: true }).click();
+  await expectRanges(72, 20, 8, 5);
+  await expect(page.locator(".piano")).toHaveAccessibleName(/B5, D♯6, F♯6/);
+  await expect(page.locator('.piano .lit[data-midi="90"]')).toHaveCount(1);
+  await expect(page.locator('.guitar .voicing-note[data-fret="12"]')).toHaveCount(1);
+  await page.getByRole("button", { name: "C major", exact: true }).click();
   await choose("0");
   await expect(slider).toHaveValue("0");
+  await expectRanges(48, 48, 0, 13);
   await expect(page.locator(".piano .lit")).toHaveCount(12);
-  await expect(page.locator(".guitar .context-note")).toHaveCount(0);
+  await expect(page.locator(".guitar [data-fret]")).toHaveCount(totalGuitar);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -439,11 +487,7 @@ test("shared slider responds to direct touch or pointer input", async ({
   await slider.scrollIntoViewIfNeeded();
   const box = await slider.boundingBox();
   if (!box) throw new Error("Missing focus slider");
-  const vertical =
-    (await slider.getAttribute("aria-orientation")) === "vertical";
-  const position = vertical
-    ? { x: box.width / 2, y: 9 + (box.height - 18) / 3 }
-    : { x: 12 + ((box.width - 24) * 2) / 3, y: box.height / 2 };
+  const position = { x: 9 + ((box.width - 18) * 2) / 3, y: box.height / 2 };
   if (isMobile) await slider.tap({ position });
   else await slider.click({ position });
   await expect(slider).toHaveValue("2");
@@ -467,38 +511,21 @@ for (const [width, height] of [
     await expect(
       page.getByRole("slider", { name: "Instrument focus" }),
     ).toBeVisible();
-    const rail = await page.locator(".position-rail").boundingBox();
-    if (!rail) throw new Error("Missing position rail");
     const slider = page.getByRole("slider", { name: "Instrument focus" });
-    const initial = await slider.boundingBox();
-    if (!initial) throw new Error("Missing position slider");
-    const playingArea = await page.locator(".playing-area").boundingBox();
-    if (!playingArea) throw new Error("Missing playing area");
-    expect(rail.y).toBeGreaterThanOrEqual(playingArea.y);
-    expect(rail.y + rail.height).toBeLessThanOrEqual(playingArea.y + playingArea.height + 1);
-    expect(initial.width).toBeGreaterThanOrEqual(44);
-    expect(initial.height).toBeGreaterThanOrEqual(44);
-    expect(initial.y).toBeGreaterThanOrEqual(rail.y);
-    expect(initial.y + initial.height).toBeLessThanOrEqual(rail.y + rail.height + 1);
-    const canScroll = await page.evaluate(
-      () => document.documentElement.scrollHeight > innerHeight,
-    );
-    if (canScroll) {
-      await page.evaluate((distance) => scrollTo(0, distance), height);
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      const offset = await page.evaluate(() => scrollY);
-      const scrolled = await slider.boundingBox();
-      if (!scrolled) throw new Error("Missing position slider after scrolling");
-      expect(scrolled.y + offset).toBeCloseTo(initial.y, 0);
-      expect(scrolled.height).toBeCloseTo(initial.height, 0);
-      await page.evaluate(() => scrollTo(0, 0));
-    }
+    const header = await page.locator("header").boundingBox();
+    const control = await slider.boundingBox();
+    if (!header || !control) throw new Error("Missing sticky header or position slider");
+    expect(control.width).toBeGreaterThanOrEqual(44);
+    expect(control.height).toBe(44);
+    expect(control.y).toBeGreaterThanOrEqual(header.y);
+    expect(control.y + control.height).toBeLessThanOrEqual(header.y + header.height);
+    await expect(page.locator(".instrument-label")).toHaveCount(0);
 
     for (const selector of [".tonnetz", ".piano", ".guitar"]) {
       const diagram = page.locator(selector);
       const box = await diagram.boundingBox();
       if (!box) throw new Error(`Missing ${selector}`);
-      expect(box.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+      expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(
         await diagram.evaluate((el) => {
@@ -533,7 +560,26 @@ for (const [width, height] of [
   });
 }
 
-test("position rail updates both instruments and preserves focus through rotation and desktop", async ({
+test("position control remains pinned and usable while the page scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExplorer(page);
+  const header = page.locator("header");
+  const slider = header.getByRole("slider", { name: "Instrument focus" });
+  const initial = await slider.boundingBox();
+  if (!initial) throw new Error("Missing position slider");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(44);
+  const scrolled = await slider.boundingBox();
+  if (!scrolled) throw new Error("Missing position slider after scrolling");
+  expect(scrolled.y).toBeCloseTo(initial.y, 0);
+  await slider.press("End");
+  await expect(slider).toHaveValue("3");
+  await expect(page.getByText("Play C5 · E5 · G5")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(44);
+});
+
+test("position control updates both instruments and preserves focus through rotation and desktop", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -544,7 +590,7 @@ test("position rail updates both instruments and preserves focus through rotatio
     page.getByRole("slider", { name: "Volume", exact: true }),
   ).toHaveCount(0);
   const slider = page.getByRole("slider", { name: "Instrument focus" });
-  await expect(slider).toHaveAttribute("aria-orientation", "vertical");
+  await expect(page.locator("header").getByRole("slider")).toHaveCount(1);
   await slider.focus();
   await page.keyboard.press("End");
   await expect(slider).toHaveValue("3");

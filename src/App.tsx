@@ -176,7 +176,27 @@ export default function App() {
           <span className="brand-mark">△</span> tonnetz
           <span className="brand-dot">.</span>
         </a>
-        <span className="header-note">A LITTLE SPACE FOR HARMONY</span>
+        <div className="position-control">
+          <div className="position-caption">
+            <label htmlFor="instrument-focus">Position</label>
+            <output htmlFor="instrument-focus" aria-hidden="true">
+              {focusStops[position].label}
+            </output>
+          </div>
+          <input
+            id="instrument-focus"
+            type="range"
+            min="0"
+            max={focusStops.length - 1}
+            step="1"
+            value={position}
+            aria-label="Instrument focus"
+            aria-valuetext={focusStops[position].label}
+            onChange={(event) =>
+              changePosition(event.currentTarget.valueAsNumber)
+            }
+          />
+        </div>
         <details className="help">
           <summary>Help</summary>
           <p>
@@ -199,26 +219,6 @@ export default function App() {
           <p>Tap a triangle. Find a feeling. Keep what resonates.</p>
         </div>
         <div className="playing-area">
-          <div className="position-rail">
-            <label htmlFor="compact-focus">Position</label>
-            <input
-              id="compact-focus"
-              type="range"
-              min="0"
-              max={focusStops.length - 1}
-              step="1"
-              value={position}
-              aria-label="Instrument focus"
-              aria-orientation="vertical"
-              aria-valuetext={focusStops[position].label}
-              onChange={(event) =>
-                changePosition(event.currentTarget.valueAsNumber)
-              }
-            />
-            <output htmlFor="compact-focus" aria-hidden="true">
-              {focusStops[position].label}
-            </output>
-          </div>
           <section
             className="explorer enter"
             aria-label="Tonnetz chord explorer"
@@ -347,7 +347,6 @@ export default function App() {
             <Instruments
               chord={selected}
               position={position}
-              onPositionChange={changePosition}
             />
           </section>
         </div>
