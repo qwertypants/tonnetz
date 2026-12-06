@@ -255,10 +255,10 @@ test("explore, collect, replay, remove and clear ephemeral chords", async ({
   await expect(page.getByRole("link", { name: "Tonnetz home" })).toBeVisible();
   await page.getByRole("button", { name: "A minor", exact: true }).click();
   await expect(
-    page.getByRole("img", { name: /Am notes on piano/ }),
+    page.getByRole("group", { name: /Am notes on piano/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("img", { name: /Am chord tones on a standard/ }),
+    page.getByRole("group", { name: /Am chord tones on a standard/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Add Am to tray" }).click();
   await page.getByRole("button", { name: "C major", exact: true }).click();
@@ -378,6 +378,74 @@ test("playback produces a real audio signal at the selected pitches", async ({
     .toBe(18);
 });
 
+test("instrument diagrams play marked notes alone and other diagram clicks as chords", async ({ page }, testInfo) => {
+  await installAudioProbe(page);
+  await openExplorer(page);
+  const slider = page.getByRole("slider", { name: "Instrument focus" });
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(slider).toHaveValue("2");
+  const piano = page.locator(".piano");
+  const guitar = page.locator(".guitar");
+  const playToggle = page.getByRole("button", { name: "Piano", exact: true });
+  const expectNewSound = async (trigger: () => Promise<void>, midis: number[]) => {
+    const before = await page.evaluate(() => window.audioProbe.length);
+    await trigger();
+    await expect.poll(() => page.evaluate(() => window.audioProbe.length)).toBe(before + midis.length * 3);
+    const actual = await page.evaluate((count) =>
+      window.audioProbe.at(-1)!.frequency().slice(-count * 3).filter((_, index) => index % 3 === 0),
+      midis.length,
+    );
+    expect(actual).toHaveLength(midis.length);
+    actual.forEach((frequency, index) =>
+      expect(frequency).toBeCloseTo(440 * 2 ** ((midis[index] - 69) / 12), 3),
+    );
+  };
+  const activate = async (selector: ReturnType<Page["locator"]>) => {
+    if (testInfo.project.name === "mobile") await selector.tap();
+    else await selector.click();
+  };
+
+  await expectNewSound(() => activate(piano.locator('[data-note-midi="60"] text')), [60]);
+  await expectNewSound(() => activate(piano.locator(".white-key:not(.lit)").first()), [60, 64, 67]);
+  await expectNewSound(() => activate(guitar.locator("[data-note-midi] .fret-note").first()), [67]);
+  await expectNewSound(async () => {
+    const board = guitar.locator(":scope > rect");
+    const box = await board.boundingBox();
+    if (!box) throw new Error("Missing guitar fretboard");
+    const x = box.x + box.width * 0.05;
+    const y = box.y + box.height * 0.5;
+    if (testInfo.project.name === "mobile") await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  }, [67, 64, 60]);
+  await expect(playToggle).toHaveAttribute("aria-pressed", "true");
+
+  await expectNewSound(async () => {
+    await piano.locator('[data-note-midi="64"]').focus();
+    await page.keyboard.press("Enter");
+  }, [64]);
+  await expectNewSound(async () => {
+    await guitar.locator('[data-note-midi="67"]').focus();
+    await page.keyboard.press("Enter");
+  }, [67]);
+  await expectNewSound(async () => {
+    await guitar.focus();
+    await page.keyboard.press("Space");
+  }, [67, 64, 60]);
+  const count = await page.evaluate(() => window.audioProbe.length);
+  const captionLocator = page.locator(".focus-caption");
+  await captionLocator.scrollIntoViewIfNeeded();
+  const caption = await captionLocator.boundingBox();
+  if (!caption) throw new Error("Missing piano caption");
+  const x = caption.x + caption.width / 2;
+  const y = caption.y + caption.height / 2;
+  if (testInfo.project.name === "mobile") await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  expect(await page.evaluate(() => window.audioProbe.length)).toBe(count);
+});
+
 test("shared slider crops both instruments to a steady range for each position", async ({
   page,
 }) => {
@@ -434,7 +502,7 @@ test("shared slider crops both instruments to a steady range for each position",
   await expect(page.locator(".guitar .nut")).toHaveCount(0);
   await expect(page.getByText("C4 · E4 · G4")).toBeVisible();
   await expect(
-    page.getByRole("img", { name: /C chord tones on a standard/ }),
+    page.getByRole("group", { name: /C chord tones on a standard/ }),
   ).toHaveAccessibleName(/frets 3 through 7, string 1 fret 3, string 2 fret 5, string 3 fret 5/);
   expect(
     await page

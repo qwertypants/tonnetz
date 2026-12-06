@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   chordName,
   chordNoteName,
@@ -17,7 +18,59 @@ import {
 const pianoRangeLabel = (octave: number | null) =>
   octave === null ? "C3–B6" : `C${octave}–G${octave + 1}`;
 
-function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
+type PlayHandlers = {
+  onPlayNote: (midi: number) => void;
+  onPlayChord: () => void;
+};
+
+function playFromClick(
+  event: MouseEvent<SVGSVGElement>,
+  handlers: PlayHandlers,
+  touchPoint: { x: number; y: number } | null,
+) {
+  if (event.detail > 0) {
+    const { x, y } = touchPoint ?? { x: event.clientX, y: event.clientY };
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom)
+      return;
+  }
+  const note =
+    event.target instanceof Element
+      ? event.target.closest<SVGGElement>("[data-note-midi]")
+      : null;
+  if (note) handlers.onPlayNote(Number(note.dataset.noteMidi));
+  else handlers.onPlayChord();
+}
+
+function playFromKeyboard(event: KeyboardEvent<SVGSVGElement>, handlers: PlayHandlers) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const target = event.target;
+  if (target !== event.currentTarget && !(target instanceof Element && target.matches("[data-note-midi]"))) return;
+  event.preventDefault();
+  if (target instanceof Element && target.matches("[data-note-midi]"))
+    handlers.onPlayNote(Number((target as SVGGElement).dataset.noteMidi));
+  else handlers.onPlayChord();
+}
+
+function useDiagramInteraction(handlers: PlayHandlers) {
+  const touchPoint = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onPointerDown: (event: PointerEvent<SVGSVGElement>) => {
+      touchPoint.current = event.pointerType === "touch"
+        ? { x: event.clientX, y: event.clientY }
+        : null;
+    },
+    onPointerCancel: () => { touchPoint.current = null; },
+    onClick: (event: MouseEvent<SVGSVGElement>) => {
+      playFromClick(event, handlers, touchPoint.current);
+      touchPoint.current = null;
+    },
+    onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => playFromKeyboard(event, handlers),
+  };
+}
+
+function Piano({ chord, octave, ...handlers }: { chord: Chord; octave: number | null } & PlayHandlers) {
+  const interaction = useDiagramInteraction(handlers);
   const base = octave === null ? 48 : (octave + 1) * 12;
   const voicing = octave === null ? null : pianoVoicing(chord, octave);
   const highlighted = (pitch: number) =>
@@ -38,11 +91,20 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
     <svg
       className="piano"
       viewBox={`0 0 ${white.length * 40} 200`}
-      role="img"
+      role="group"
+      tabIndex={0}
       aria-label={`${chordName(chord)} notes on piano, keys ${pianoRangeLabel(octave)}: ${description.join(", ")}`}
+      aria-description="Press Enter or Space to play the chord. Tab to a highlighted note to play it alone."
+      {...interaction}
     >
       {white.map((p, i) => (
-        <g key={p}>
+        <g
+          key={p}
+          data-note-midi={highlighted(p) ? base + p : undefined}
+          role={highlighted(p) ? "button" : undefined}
+          tabIndex={highlighted(p) ? 0 : undefined}
+          aria-label={highlighted(p) ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
+        >
           <rect
             data-midi={base + p}
             className={`white-key ${highlighted(p) ? "lit" : ""}`}
@@ -67,7 +129,13 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
       {black.map((p) => {
         const x = white.filter((w) => w < p).length * 40;
         return (
-          <g key={p}>
+          <g
+            key={p}
+            data-note-midi={highlighted(p) ? base + p : undefined}
+            role={highlighted(p) ? "button" : undefined}
+            tabIndex={highlighted(p) ? 0 : undefined}
+            aria-label={highlighted(p) ? `Play ${noteWithOctave(chord, base + p)} on piano` : undefined}
+          >
             <rect
               data-midi={base + p}
               className={`black-key ${highlighted(p) ? "lit" : ""}`}
@@ -100,10 +168,12 @@ function Piano({ chord, octave }: { chord: Chord; octave: number | null }) {
 function Guitar({
   chord,
   range,
+  ...handlers
 }: {
   chord: Chord;
   range: { min: number; max: number } | null;
-}) {
+} & PlayHandlers) {
+  const interaction = useDiagramInteraction(handlers);
   const voicing = range ? guitarVoicing(chord, range) : null;
   const { min, max } = range ?? { min: 0, max: 12 };
   const frets = Array.from({ length: max - min + 1 }, (_, index) => min + index);
@@ -116,14 +186,17 @@ function Guitar({
       ? voicing.some((p) => p.string === string && p.fret === fret)
       : chordTone(chord, guitarTuning[string] + fret);
   const description = voicing
-    ? `, ${voicing.map((p) => `string ${p.string + 1} fret ${p.fret}`).join(", ")}``
+    ? `, ${voicing.map((p) => `string ${p.string + 1} fret ${p.fret}`).join(", ")}`
     : "";
   return (
     <svg
       className="guitar"
       viewBox={`0 0 ${boardEnd + 12} 170`}
-      role="img"
+      role="group"
+      tabIndex={0}
       aria-label={`${chordName(chord)} chord tones on a standard-tuning guitar fretboard, frets ${min} through ${max}${description}`}
+      aria-description="Press Enter or Space to play the chord. Tab to a highlighted note to play it alone."
+      {...interaction}
     >
       <rect
         x={boardStart}
@@ -178,6 +251,10 @@ function Guitar({
                 key={fret}
                 data-string={string + 1}
                 data-fret={fret}
+                data-note-midi={midi + fret}
+                role="button"
+                tabIndex={0}
+                aria-label={`Play ${noteWithOctave(chord, midi + fret)} on guitar string ${string + 1}, fret ${fret}`}
                 className={voicing ? "voicing-note" : ""}
               >
                 <circle
@@ -211,9 +288,13 @@ function Guitar({
 export function Instruments({
   chord,
   position,
+  onPlayNote,
+  onPlayChord,
 }: {
   chord: Chord;
   position: number;
+  onPlayNote: (midi: number) => void;
+  onPlayChord: (instrument: "piano" | "guitar") => void;
 }) {
   const focus = focusStops[position];
   const octave = focus.kind === "position" ? focus.octave : null;
@@ -223,7 +304,7 @@ export function Instruments({
     <>
       <div className={`instrument-grid${focus.kind === "all" ? " stacked" : ""}`}>
         <div className="instrument">
-          <Piano chord={chord} octave={octave} />
+          <Piano chord={chord} octave={octave} onPlayNote={onPlayNote} onPlayChord={() => onPlayChord("piano")} />
           {notes && (
             <p className="focus-caption">
               {notes.map((midi) => noteWithOctave(chord, midi)).join(" · ")}
@@ -231,7 +312,7 @@ export function Instruments({
           )}
         </div>
         <div className="instrument">
-          <Guitar chord={chord} range={range} />
+          <Guitar chord={chord} range={range} onPlayNote={onPlayNote} onPlayChord={() => onPlayChord("guitar")} />
         </div>
       </div>
     </>

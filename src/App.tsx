@@ -64,15 +64,18 @@ export default function App() {
   useEffect(() => () => closeAudio(), []);
   const motion = () =>
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const playSound = (notes: readonly number[]) => {
+    setError("");
+    void playNotes(notes).catch(() =>
+      setError("Sound could not start. Tap again to try."),
+    );
+  };
   const sound = (
     chord: Chord,
     nextPosition: number,
     nextInstrument: PlaybackInstrument,
   ) => {
-    setError("");
-    void playNotes(
-      playbackNotes(chord, focusStops[nextPosition], nextInstrument),
-    ).catch(() => setError("Sound could not start. Tap a chord to try again."));
+    playSound(playbackNotes(chord, focusStops[nextPosition], nextInstrument));
   };
   const changePosition = (nextPosition: number) => {
     setPosition(nextPosition);
@@ -351,6 +354,10 @@ export default function App() {
             <Instruments
               chord={selected}
               position={position}
+              onPlayNote={(midi) => playSound([midi])}
+              onPlayChord={(clickedInstrument) =>
+                sound(selected, position, clickedInstrument)
+              }
             />
           </section>
         </div>

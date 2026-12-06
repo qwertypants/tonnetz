@@ -341,6 +341,23 @@ footer {
   width: 100%;
   display: block;
 }
+.piano,
+.guitar,
+.piano [data-note-midi],
+.guitar [data-note-midi] {
+  cursor: pointer;
+}
+.piano:focus-visible,
+.guitar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.piano [data-note-midi]:focus-visible .lit,
+.guitar [data-note-midi]:focus-visible .root-note,
+.guitar [data-note-midi]:focus-visible .chord-note {
+  stroke: #fff;
+  stroke-width: 3;
+}
 .piano .white-key {
   fill: #d6d9d0;
   stroke: #50594e;
