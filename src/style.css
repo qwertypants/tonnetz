@@ -424,8 +424,8 @@ footer {
   --tray-columns: 1;
   --tray-row-height: 52px;
   --tray-chord-size: 24px;
-  --tray-diagram-width: 104px;
-  --tray-diagram-height: 40px;
+  --tray-diagram-height: 46px;
+  --tray-guitar-height: 54px;
   --tray-action-width: 44px;
 }
 .tray {
@@ -477,6 +477,9 @@ footer {
   overflow-y: auto;
   scrollbar-width: thin;
 }
+.tray-content:has(.tray-guitar) {
+  --tray-diagram-height: var(--tray-guitar-height);
+}
 .tray-empty {
   display: flex;
   align-items: center;
@@ -503,7 +506,7 @@ footer {
 }
 .tray-play {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--tray-diagram-width));
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   padding: 4px var(--tray-padding);
@@ -824,7 +827,11 @@ summary:focus-visible {
   }
   .app {
     --usable-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
-    max-width: clamp(360px, calc(var(--usable-height) - 280px), 730px);
+    --app-max-width: clamp(360px, calc(var(--usable-height) - 280px), 730px);
+    --instrument-width: calc(min(100cqw, var(--app-max-width)) - 16px);
+    --tray-diagram-height: round(down, calc(var(--instrument-width) * 0.16), 1px);
+    --tray-guitar-height: round(down, calc(var(--instrument-width) * 0.23), 1px);
+    max-width: var(--app-max-width);
     padding: 0 12px var(--safe-bottom) 4px;
   }
   header {
@@ -1007,11 +1014,15 @@ summary:focus-visible {
 }
 
 @media (orientation: portrait) {
+  .app {
+    --stacked-guitar-max-height: max(70px, calc((var(--usable-height) - 350px) * 0.29));
+    --tray-guitar-height: round(down, min(calc(var(--instrument-width) * 0.23), calc(var(--stacked-guitar-max-height) * 0.9)), 1px);
+  }
   .instrument-grid.stacked {
     row-gap: 4px;
   }
   .instrument-grid.stacked .guitar {
-    max-height: max(70px, calc((var(--usable-height) - 350px) * 0.29));
+    max-height: var(--stacked-guitar-max-height);
   }
 }
 
@@ -1021,9 +1032,13 @@ summary:focus-visible {
     .app {
       max-width: 1280px;
       padding-inline: 12px 16px;
+      --landscape-instrument-width: max(
+        240px,
+        min(calc((min(100cqw, 1280px) - 28px) * 0.42), calc((var(--usable-height) - 350px) * 2.1))
+      );
     }
     .playing-area {
-      grid-template-columns: minmax(0, 1fr) minmax(240px, min(42%, calc((var(--usable-height) - 350px) * 2.1)));
+      grid-template-columns: minmax(0, 1fr) var(--landscape-instrument-width);
       gap: 12px;
       align-items: center;
       padding-top: 12px;
@@ -1049,12 +1064,11 @@ summary:focus-visible {
         --tray-padding: 12px;
         --tray-row-height: 68px;
         --tray-chord-size: 32px;
-        --tray-diagram-width: 160px;
-        --tray-diagram-height: 56px;
+        --tray-diagram-height: round(down, calc(var(--landscape-instrument-width) * 0.17), 1px);
+        --tray-guitar-height: round(down, calc(var(--landscape-instrument-width) * 0.23), 1px);
         --tray-action-width: 48px;
       }
       .tray-play {
-        grid-template-columns: minmax(max-content, 1fr) var(--tray-diagram-width) minmax(0, 1fr);
         padding-inline: 16px;
       }
     }
@@ -1077,8 +1091,8 @@ summary:focus-visible {
         --tray-padding: 6px;
         --tray-row-height: 48px;
         --tray-chord-size: 22px;
-        --tray-diagram-width: 96px;
-        --tray-diagram-height: 36px;
+        --tray-diagram-height: 40px;
+        --tray-guitar-height: 55px;
         --tray-action-width: 44px;
       }
       .tray {
@@ -1095,6 +1109,9 @@ summary:focus-visible {
       .tray-content {
         max-height: calc(var(--tray-row-height) + 2 * var(--tray-padding));
       }
+      .tray-content:has(.tray-voicing) {
+        max-height: calc(max(var(--tray-row-height), var(--tray-diagram-height) + 12px) + 2 * var(--tray-padding));
+      }
       footer {
         display: none;
       }
@@ -1108,11 +1125,8 @@ summary:focus-visible {
       --tray-columns: 2;
       --tray-row-height: 88px;
       --tray-chord-size: 44px;
-      --tray-diagram-width: 184px;
-      --tray-diagram-height: 76px;
     }
     .tray-play {
-      grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--tray-diagram-width));
       padding-inline: 12px;
     }
     .tray-content .tray-item:is(.reorder-before, .reorder-after) {
