@@ -320,3 +320,45 @@ h1 { font-weight: 800; letter-spacing: -.045em; line-height: .95; }
     border-color: Highlight;
   }
 }
+
+[data-tone="seventh"] { --tone: var(--foreground); }
+.more-chords-toggle,
+.chord-family-grid button {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.more-chords-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 24px;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+}
+.more-chords-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.more-chords {
+  max-height: 13rem;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.35rem 0.35rem;
+}
+.chord-family + .chord-family { margin-top: 0.75rem; }
+.chord-family h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+.chord-family-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  gap: 0.3rem;
+}
+.chord-family-grid button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--canvas);
+}

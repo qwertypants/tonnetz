@@ -1174,3 +1174,27 @@ test("sound matches the chosen instrument and position, including slider changes
     page.getByRole("button", { name: "Guitar", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("more chords scrolls from diminished triads to sevenths and keeps selections", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await installAudioProbe(page);
+  await openExplorer(page);
+  const toggle = page.getByRole("button", { name: "More chords", exact: true });
+  const panel = page.getByRole("region", { name: "More chords" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(panel.getByRole("button")).toHaveCount(48);
+  await panel.getByRole("button", { name: "C diminished triad", exact: true }).click();
+  await expect(page.locator(".selected-name h2")).toHaveText("Cdim");
+  const seventh = panel.getByRole("button", { name: "B minor seventh", exact: true });
+  await seventh.click();
+  await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(seventh).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tone-list > span")).toHaveCount(4);
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Add Bm7 to tray" }).click();
+  const before = await page.evaluate(() => window.audioProbe.length);
+  await page.getByRole("button", { name: "Play Bm7 from tray" }).click();
+  await expect.poll(() => page.evaluate(() => window.audioProbe.length)).toBe(before + 12);
+});

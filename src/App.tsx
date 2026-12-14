@@ -8,6 +8,7 @@ import {
   chordNoteName,
   chordRole,
   chordRoles,
+  chordQualities,
   rootName,
   noteName,
   pitchClasses,
@@ -40,12 +41,14 @@ type Reorder = {
 };
 const trayColumns = (element: Element) =>
   Number(getComputedStyle(element).getPropertyValue("--tray-columns")) || 1;
+const extraQualities = ["diminished", "dominant7", "major7", "minor7"] as const;
 const initial: Chord = { root: 0, quality: "major" };
 export default function App() {
   const root = useRef<HTMLDivElement>(null),
     trayRef = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<Chord>(initial),
     [tray, setTray] = useState<Saved[]>([]);
+  const [showMoreChords, setShowMoreChords] = useState(false);
   const selectedTile = tiles.find(({ chord }) => chordId(chord) === chordId(selected));
   const [drag, setDrag] = useState<Drag | null>(null),
     [error, setError] = useState(""),
@@ -139,7 +142,12 @@ export default function App() {
   const playLayers = () => {
     const chords = tray.filter((item) => layerIds.has(item.id));
     if (chords.length < 2) return;
-    const notes = [...new Set(chords.flatMap((item) => playbackNotes(item.chord, focusStops[position], instrument)))];
+    const voicings = chords.map(({ chord }) => playbackNotes(chord, focusStops[position], instrument));
+    if (voicings.some((notes) => notes.length === 0)) {
+      setError("A selected chord has no guitar voicing in this position. Try another position.");
+      return;
+    }
+    const notes = [...new Set(voicings.flat())];
     playSound(notes, Math.min(1, Math.sqrt(3 / notes.length)));
     setAnnouncement(`Playing ${chords.length} chords together`);
   };
@@ -159,7 +167,12 @@ export default function App() {
     nextPosition: number,
     nextInstrument: PlaybackInstrument,
   ) => {
-    playSound(playbackNotes(chord, focusStops[nextPosition], nextInstrument));
+    const notes = playbackNotes(chord, focusStops[nextPosition], nextInstrument);
+    if (notes.length === 0) {
+      setError("No guitar voicing in this position. Try another position.");
+      return;
+    }
+    playSound(notes);
   };
   const changePosition = (nextPosition: number) => {
     setPosition(nextPosition);
@@ -438,6 +451,15 @@ export default function App() {
                 <span className="major-dot" /> major{" "}
                 <span className="minor-dot" /> minor
               </div>
+              <button
+                type="button"
+                className="more-chords-toggle"
+                aria-expanded={showMoreChords}
+                aria-controls="more-chords"
+                onClick={() => setShowMoreChords((open) => !open)}
+              >
+                More chords <ArrowDown size={14} aria-hidden="true" />
+              </button>
             </div>
             <svg
               className="tonnetz"
@@ -524,6 +546,27 @@ export default function App() {
                 DRAG TO COLLECT <ArrowDown size={12} />
               </span>
             </div>
+            <div id="more-chords" className="more-chords" role="region"
+              aria-label="More chords" tabIndex={0} hidden={!showMoreChords}>
+              {extraQualities.map((quality) => (
+                <section key={quality} className="chord-family">
+                  <h3>{chordQualities[quality].label}</h3>
+                  <div className="chord-family-grid">
+                    {Array.from({ length: 12 }, (_, root) => {
+                      const chord = { root, quality };
+                      return (
+                        <button key={root} type="button"
+                          aria-label={`${rootName(chord)} ${chordQualities[quality].label}`}
+                          aria-pressed={chordId(chord) === chordId(selected)}
+                          onClick={() => play(chord)}>
+                          {chordName(chord)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
           </section>
           <section
             className="instruments enter"
@@ -532,7 +575,7 @@ export default function App() {
             <div className="chord-heading">
               <div className="selected-name">
                 <h2>{chordName(selected)}</h2>
-                <span>{selected.quality} triad</span>
+                <span>{chordQualities[selected.quality].label}</span>
               </div>
               <div className="tone-list">
                 {pitchClasses(selected).map((p, i) => (

@@ -136,3 +136,30 @@ test("playback follows the exact piano or guitar voicing at every position", asy
     assert.deepEqual(playbackNotes(chord, focus, "guitar"), guitar[index]);
   }
 });
+
+test("diminished and seventh chords use their full interval sets", () => {
+  const cases = [
+    ["diminished", [0, 3, 6]],
+    ["dominant7", [0, 4, 7, 10]],
+    ["major7", [0, 4, 7, 11]],
+    ["minor7", [0, 3, 7, 10]],
+  ] as const;
+  const ids = new Set<string>();
+  for (const [quality, intervals] of cases) {
+    for (let root = 0; root < 12; root++) {
+      const chord = { root, quality };
+      ids.add(chordId(chord));
+      const pitches = intervals.map((interval) => mod(root + interval));
+      assert.deepEqual(pitchClasses(chord), pitches);
+      for (const focus of focusStops) {
+        if (focus.kind !== "position") continue;
+        const positions = guitarVoicing(chord, focus.range);
+        if (positions.length === 0) continue;
+        assert.equal(new Set(positions.map(({ string }) => string)).size, intervals.length);
+        assert.deepEqual(positions.map(({ midi }) => mod(midi)).sort(), [...pitches].sort());
+      }
+    }
+  }
+  assert.equal(ids.size, 48);
+  assert.equal(chordNoteName({ root: 10, quality: "diminished" }, 4), "F♭");
+});

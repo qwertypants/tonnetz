@@ -1,16 +1,24 @@
-export type Chord = { root: number; quality: "major" | "minor" };
+export const chordQualities = {
+  major: { label: "major triad", suffix: "", intervals: [0, 4, 7] },
+  minor: { label: "minor triad", suffix: "m", intervals: [0, 3, 7] },
+  diminished: { label: "diminished triad", suffix: "dim", intervals: [0, 3, 6] },
+  dominant7: { label: "dominant seventh", suffix: "7", intervals: [0, 4, 7, 10] },
+  major7: { label: "major seventh", suffix: "maj7", intervals: [0, 4, 7, 11] },
+  minor7: { label: "minor seventh", suffix: "m7", intervals: [0, 3, 7, 10] },
+} as const;
+export type Chord = { root: number; quality: keyof typeof chordQualities };
 export type Point = { x: number; y: number; pitch: number };
 export const mod = (n: number) => ((n % 12) + 12) % 12;
 const names = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 export const noteName = (n: number) => names[mod(n)];
 export const rootName = (c: Chord) =>
-  c.quality === "minor" && c.root === 1
+  (c.quality === "minor" || c.quality === "minor7" || c.quality === "diminished") && c.root === 1
     ? "C♯"
-    : c.quality === "minor" && c.root === 8
+    : (c.quality === "minor" || c.quality === "minor7" || c.quality === "diminished") && c.root === 8
       ? "G♯"
       : noteName(c.root);
 export const chordName = (c: Chord) =>
-  `${rootName(c)}${c.quality === "minor" ? "m" : ""}`;
+  `${rootName(c)}${chordQualities[c.quality].suffix}`;
 export function chordNoteName(chord: Chord, pitch: number) {
   const letters = ["C", "D", "E", "F", "G", "A", "B"];
   const natural = [0, 2, 4, 5, 7, 9, 11];
@@ -18,16 +26,13 @@ export function chordNoteName(chord: Chord, pitch: number) {
   if (tone < 0) return noteName(pitch);
   const letter = (letters.indexOf(rootName(chord)[0]) + tone * 2) % 7;
   const delta = mod(pitch - natural[letter]);
-  return letters[letter] + (delta === 1 ? "♯" : delta === 11 ? "♭" : "");
+  return letters[letter] + ((["", "♯", "𝄪"][delta] ?? (delta === 11 ? "♭" : "𝄫")));
 }
 export const chordId = (c: Chord) => `${c.root}-${c.quality}`;
-export const midiNotes = (c: Chord) => [
-  48 + c.root,
-  48 + c.root + (c.quality === "major" ? 4 : 3),
-  55 + c.root,
-];
+export const midiNotes = (c: Chord) =>
+  chordQualities[c.quality].intervals.map((interval) => 48 + c.root + interval);
 export const pitchClasses = (c: Chord) => midiNotes(c).map(mod);
-export const chordRoles = ["root", "third", "fifth"] as const;
+export const chordRoles = ["root", "third", "fifth", "seventh"] as const;
 export const chordRole = (chord: Chord, pitch: number): (typeof chordRoles)[number] | undefined =>
   chordRoles[pitchClasses(chord).indexOf(mod(pitch))];
 // Fifths run horizontally; major thirds run down and right.

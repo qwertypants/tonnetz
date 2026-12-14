@@ -75,9 +75,9 @@ function Piano({ chord, octave, ...handlers }: { chord: Chord; octave: number | 
   const voicing = octave === null ? null : pianoVoicing(chord, octave);
   const toneAt = (pitch: number) =>
     !voicing || voicing.includes(base + pitch) ? chordRole(chord, pitch) : undefined;
-  // End at G so the highest possible fifth, F♯, has a full white key on either side.
+  // Include a white key beyond the highest possible tone.
   const keys = Array.from(
-    { length: octave === null ? 48 : 20 },
+    { length: octave === null ? 48 : pitchClasses(chord).length === 4 ? 24 : 20 },
     (_, pitch) => pitch,
   );
   const white = keys.filter((pitch) =>
